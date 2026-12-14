@@ -84,23 +84,23 @@ partial class Game {
 
         menu=false;overlay=0;state=Play.Ready;season=1;SelectWater(0);SetGear(0);
         PanelMode(3);ShopSelect(LineSlot);Shot("store-top-categories");
-        mx=150;my=176;ClickGame();
+        mx=413;my=66;ClickGame();
         Check(shopDropdown==0,"top rod department opens a dropdown");
         Shot("store-rod-types");
-        mx=170;my=381;ClickGame();
+        mx=450;my=190;ClickGame();
         Check(tab==4&&shopDropdown==-1,"choose winter rods from the dropdown");
         Shot("store-winter-models");
         int firstRod=item;
-        mx=561;my=327;ClickGame();
+        mx=510;my=236;ClickGame();
         Check(item!=firstRod&&shopInspect,"select a rod by the preview tile");
         Shot("store-rod-tile-selection");
-        mx=626;my=362;ClickGame();
+        mx=1000;my=572;ClickGame();
         Check(ShopCartQuantity(4,item)==1,"add a rod from its tile");
         ShopToggleCart(4,item);
-        mx=580;my=176;ClickGame();
+        mx=564;my=66;ClickGame();
         Check(shopDropdown==2,"top line department opens material choices");
         Shot("store-line-types");
-        mx=583;my=253;ClickGame();
+        mx=586;my=126;ClickGame();
         Check(tab==LineSlot&&shopDropdown==-1,"choose all line materials from the dropdown");
         const int family=1;
         int line=ShopLimit(LineSlot)-1,rod=ShopLimit(family)-1;
@@ -160,45 +160,64 @@ partial class Game {
         log.AppendLine("repeat packs / bulk checkout / separate windings / zero double spend / reload / legacy profile safe OK");
     }
 
+    string ProductSilhouette(int family,int id,SHA256 sha){
+        using(var bitmap=new Bitmap(112,126,PixelFormat.Format32bppArgb)){
+            using(var draw=Graphics.FromImage(bitmap)){
+                g=draw;g.Clear(Color.Transparent);
+                if(family==LineSlot)LinePortrait(id,4,4,104,118);else RodPortrait(family,id,4,4,104,118);
+            }
+            byte[] mask=new byte[112*126];
+            for(int y=0;y<126;y++)for(int x=0;x<112;x++)
+                mask[y*112+x]=(byte)(bitmap.GetPixel(x,y).A>90?1:0);
+            Check(mask.Count(v=>v!=0)>30,"artwork must not be blank");
+            return Convert.ToBase64String(sha.ComputeHash(mask));
+        }
+    }
+
     void RodArtTests(StringBuilder log,int expected){
-        var icons=new HashSet<string>();
+        var rods=new HashSet<string>();
+        var spools=new HashSet<string>();
         var old=g;
         try{
-            using(var sha=SHA256.Create())
-            for(int family=0;family<6;family++)
-            for(int variant=0;variant<ShopLimit(family);variant++){
-                using(var bitmap=new Bitmap(328,132)){
-                    using(var draw=Graphics.FromImage(bitmap)){
-                        g=draw;g.Clear(Color.FromArgb(22,45,59));RodPortrait(family,variant,6,2,316,128);
-                    }
-                    using(var stream=new MemoryStream()){
-                        bitmap.Save(stream,ImageFormat.Png);
-                        Check(icons.Add(Convert.ToBase64String(sha.ComputeHash(stream.ToArray()))),"duplicate rod silhouette / finish "+family+" "+variant);
-                    }
-                }
+            using(var sha=SHA256.Create()){
+                for(int family=0;family<6;family++)
+                    for(int id=0;id<ShopLimit(family);id++)
+                        Check(rods.Add(ProductSilhouette(family,id,sha)),"duplicate uncolored rod shape "+family+"/"+id);
+                for(int id=0;id<ShopLimit(LineSlot);id++)
+                    Check(spools.Add(ProductSilhouette(LineSlot,id,sha)),"duplicate uncolored spool shape "+id);
             }
-
-            using(var sheet=new Bitmap(1540,862)){
+            using(var sheet=new Bitmap(1550,1050)){
                 using(var draw=Graphics.FromImage(sheet)){
-                    g=draw;g.Clear(Color.FromArgb(9,26,38));
-                    Txt("Тихая заводь   /   Удилища",48,36,31,Light);
-                    Txt("36 из "+expected+" моделей. Графика отрисована игрой.",51,74,18,Ice);
+                    g=draw;g.Clear(Color.FromArgb(37,36,33));
+                    Txt("Тихая заводь   /   Геометрия снастей",36,37,29,ReferenceText);
+                    Txt("18 из "+expected+" удилищ и 15 из "+ShopLimit(LineSlot)+" упаковок лески. Кадры из игры.",38,76,15,ReferenceMuted);
                     for(int family=0;family<6;family++){
-                        int y=116+121*family;
-                        Txt(category[family],42,y+49,18,Aqua,false,1,153);
-                        for(int col=0;col<6;col++){
-                            int id=col*(ShopLimit(family)-1)/5,x=205+216*col;
-                            Tile(x,y,204,107,0x1a3e50,255,5);
-                            RodPortrait(family,id,x+9,y+7,186,67);
-                            Txt(ItemName(family,id),x+102,y+83,15,Light,true,1,193);
+                        int x=36+249*family;
+                        Txt(category[family],x,115,16,ReferenceAccent);
+                        for(int row=0;row<3;row++){
+                            int y=135+185*row,id=(row*7+family*2)%ShopLimit(family);
+                            Box(x,y,228,169,0x4b4945);
+                            RodPortrait(family,id,x+9,y+8,209,111);
+                            Line(x+11,y+129,x+216,y+129,ReferenceLine,.8f);
+                            Txt(ItemName(family,id),x+114,y+149,15,ReferenceText,true,1,206);
                         }
+                    }
+                    Txt("Разные формы намотки и упаковки",38,707,17,ReferenceAccent);
+                    for(int k=0;k<15;k++){
+                        int x=36+99*k,y=744,id=(k*7)%ShopLimit(LineSlot);
+                        Box(x,y,92,245,0x4b4945);
+                        LinePortrait(id,x+3,y+22,86,125);
+                        Line(x+6,y+156,x+86,y+156,ReferenceLine,.8f);
+                        Txt(LineMaterial(id),x+46,y+175,11,ReferenceAccent,true,0,85);
+                        Txt(LineDiameterUm(id)/1000d+" мм",x+46,y+198,11,ReferenceText,true,0,85);
+                        Txt(LinePackMeters(id)+" м",x+46,y+220,11,ReferenceMuted,true,0,85);
                     }
                 }
                 sheet.Save("tests/rod-models.png",ImageFormat.Png);
             }
         }finally{g=old;}
-        Check(icons.Count==expected,"all rod artwork is distinct");
-        log.AppendLine(icons.Count+" distinct rendered rod portraits / six families OK");
+        Check(rods.Count==expected,"all rod shapes are unique");
+        log.AppendLine(rods.Count+" distinct uncolored rod silhouettes / "+spools.Count+" distinct spool packages OK");
     }
 
 }

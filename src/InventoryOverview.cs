@@ -9,8 +9,12 @@ partial class Game {
     bool bagOverview=true,bagSearchFocus;
     int bagCategory=-1,bagScroll;
     string bagSearch="";
-    const int BagBodyX=315,BagBodyY=153,BagBodyW=852,BagBodyH=471,BagColumns=5;
-    static readonly string[] bagGroupNames={"Удилища","Катушки","Лески","Крючки","Балансиры и блёсны","Инструменты","Наживки"};
+    const int BagBodyX=273,BagBodyY=92,BagBodyW=970,BagBodyH=628,BagColumns=8;
+    const int BagRefInk=0x262724,BagRefCard=0x464642,BagRefLight=0xf5f4ee;
+    const int BagRefLabel=0xd4d3cb,BagRefLine=0xc6c6bf,BagRefActive=0xc0cf43;
+    const int BagRefCardW=107,BagRefCardH=207,BagRefPitchX=123,BagRefPitchY=223;
+    static readonly int[] bagOrder={0,1,3,2,4,6,5};
+    static readonly string[] bagGroupNames={"Удилища","Катушки","Леска","Крючки","Приманки","Инструменты","Наживка"};
     static readonly int[][] bagGroupSlots={new[]{0,1,2,3,4,5},new[]{7},new[]{6},new[]{8},new[]{9,10},new[]{11,12},new[]{BagFood}};
     readonly Dictionary<int,Bitmap> bagOverviewIcons=new Dictionary<int,Bitmap>();
     struct BagEntry {
@@ -90,10 +94,10 @@ partial class Game {
         return groups;
     }
     int BagExtent(BagEntry[][] groups){
-        int height=0;
-        for(int i=0;i<groups.Length;i++){
+        int height=20;
+        foreach(int i in bagOrder){
             if(bagCategory>=0&&i!=bagCategory||groups[i].Length==0)continue;
-            height+=30+118*(int)Math.Ceiling(groups[i].Length/(double)BagColumns)+8;
+            height+=40+BagRefPitchY*(int)Math.Ceiling(groups[i].Length/(double)BagColumns)+13;
         }
         return height;
     }
@@ -108,88 +112,191 @@ partial class Game {
         BagOverviewSidebar(all,groups);
         int height=BagExtent(groups),max=Math.Max(0,height-BagBodyH);
         bagScroll=Math.Max(0,Math.Min(max,bagScroll));
-        Tile(BagBodyX,BagBodyY,BagBodyW,BagBodyH,BagDeep,255,6);
         GraphicsState saved=g.Save();
         try{
             g.SetClip(new Rectangle(BagBodyX,BagBodyY,BagBodyW,BagBodyH),CombineMode.Intersect);
-            int y=BagBodyY-bagScroll;
-            for(int i=0;i<groups.Length;i++){
+            int y=BagBodyY+20-bagScroll;
+            foreach(int i in bagOrder){
                 var items=groups[i];
                 if((bagCategory>=0&&i!=bagCategory)||items.Length==0)continue;
                 if(y>=BagBodyY-28&&y<BagBodyY+BagBodyH){
-                    Box(BagBodyX+11,y+12,3,13,Aqua);
-                    Txt(bagGroupNames[i].ToUpperInvariant(),BagBodyX+22,y+19,14,Light,false,1,430);
-                    Txt(items.Length.ToString(),BagBodyX+BagBodyW-27,y+19,14,BagMuted,true);
+                    Txt(bagGroupNames[i],BagBodyX,y+12,16,BagRefLight,false,0);
+                    Box(BagBodyX,y+30,BagBodyW-1,1,BagRefLine,232);
                 }
-                y+=31;
+                y+=40;
                 for(int j=0;j<items.Length;j++){
-                    int cellY=y+j/BagColumns*118;
-                    if(cellY+110<=BagBodyY||cellY>=BagBodyY+BagBodyH)continue;
-                    BagOverviewCard(items[j],BagBodyX+9+j%BagColumns*167,cellY);
+                    int cellY=y+j/BagColumns*BagRefPitchY;
+                    if(cellY+BagRefCardH<=BagBodyY||cellY>=BagBodyY+BagBodyH)continue;
+                    BagOverviewCard(items[j],BagBodyX+j%BagColumns*BagRefPitchX,cellY);
                 }
-                y+=118*(int)Math.Ceiling(items.Length/(double)BagColumns)+7;
+                y+=BagRefPitchY*(int)Math.Ceiling(items.Length/(double)BagColumns)+13;
             }
-            if(height==0){
-                Txt(bagSearch.Trim().Length>0?"Ничего не найдено":"Нет предметов в разделе",740,340,21,Light,true);
-                Txt(bagSearch.Trim().Length>0?"Попробуйте другое название или категорию":"Новые покупки появятся здесь",740,373,15,Ice,true);
+            if(height==20){
+                Txt(bagSearch.Trim().Length>0?"Ничего не найдено":"Нет предметов в разделе",740,300,17,BagRefLight,true);
+                Txt(bagSearch.Trim().Length>0?"Попробуйте другое название":"Новые покупки появятся здесь",740,324,13,BagRefLabel,true);
             }
         }finally{g.Restore(saved);}
         BagOverviewScrollbar(max,height);
-        int found=bagCategory<0?groups.Sum(x=>x.Length):groups[bagCategory].Length;
-        Txt("Предметов: "+found,324,642,14,Ice);
-        Txt("ЛКМ  Осмотреть предмет     •     Колесо  Прокрутка",744,642,14,BagMuted,true);
-        Txt("Esc  Закрыть",1163,642,14,Ice,true,1,132);
     }
     void BagOverviewSidebar(BagEntry[][] all,BagEntry[][] filtered){
-        int x=96,w=208;
-        Tile(x,BagBodyY,w,BagBodyH,BagDeep,255,6);
-        Txt("ФИЛЬТРЫ",x+13,172,13,Ice);
-        Tile(x+11,190,w-22,36,bagSearchFocus?0x2d594f:BagTile,255,5);
-        Oval(x+26,205,10,10,BagMuted,255,false,1.3f);
-        Line(x+30,209,x+33,212,BagMuted,1.4f);
-        string label=bagSearch.Length==0&&!bagSearchFocus?"Поиск по названию":bagSearch+(bagSearchFocus?"│":"");
-        if(bagSearch.Length>0)while(label.Length>1&&g.MeasureString(label,Face(14)).Width>128)label=label.Substring(1);
-        Txt(label,x+40,207,14,bagSearch.Length==0&&!bagSearchFocus?BagMuted:Light,false,1,128);
-        Hit(x+11,190,w-50,36,()=>{bagSearchFocus=true;});
-        if(bagSearch.Length>0){
-            Txt("×",x+w-24,207,19,Light,true);
-            Hit(x+w-37,190,25,36,()=>{bagSearch="";bagScroll=0;bagSearchFocus=true;});
-        }else Hit(x+w-37,190,25,36,()=>{bagSearchFocus=true;});
-        if(bagSearchFocus){Box(x+16,224,w-34,1,Aqua);Txt("Enter   Готово",x+14,237,12,Aqua);}
+        const int x=82,w=138;
         int total=all.Sum(g=>g.Length),matches=filtered.Sum(g=>g.Length);
-        for(int i=-1;i<bagGroupNames.Length;i++){
-            int categoryFilter=i,y=251+(i+1)*32;
-            string name=i<0?"Все предметы":bagGroupNames[i];
-            int count=i<0?matches:filtered[i].Length;
-            bool on=i==bagCategory;
-            Tile(x+11,y,w-22,29,on?0x2b5b67:Over(x+11,y,w-22,29)?BagRim:0x142f46,255,4);
-            if(on)Box(x+12,y+4,3,21,Aqua);
-            Txt(name,x+20,y+14,15,on?Light:Ice,false,1,142);
-            Txt(count.ToString(),x+w-29,y+14,14,on?Aqua:BagMuted,true,1,38);
-            Hit(x+11,y,w-22,29,()=>{bagCategory=categoryFilter;bagScroll=0;bagSearchFocus=false;});
+        BagRefRail(130,0,false,()=>PanelMode(3));
+        BagRefRail(169,1,true,()=>{bagCategory=-1;bagScroll=0;bagSearchFocus=false;});
+        BagRefRail(208,2,false,()=>PanelMode(6));
+        BagRefRail(247,3,false,()=>BagOpenAssembly());
+        BagRefRail(688,4,false,()=>PanelMode(2));
+
+        Box(236,116,3,522,BagRefLine);
+        Txt("Ёмкость",x,124,16,BagRefLight,false,0);
+        Box(x,141,w,1,BagRefLine);
+        Box(x,153,w,11,0x53544b,216);
+        Txt("∞",x+w/2,158,15,BagRefLight,true);
+        Txt(total.ToString(),x,177,11,BagRefLight,false,0);
+
+        Box(x,203,w,22,bagSearchFocus?BagRefActive:0x9b9b92,235);
+        Box(x+1,204,w-2,20,BagRefInk,255);
+        Oval(x+9,212,7,7,BagRefLabel,255,false,1.3f);
+        Line(x+12,215,x+14,217,BagRefLabel,1.4f);
+        string label=bagSearch.Length==0&&!bagSearchFocus?"Поиск…":bagSearch+(bagSearchFocus?"│":"");
+        if(bagSearch.Length>0)while(label.Length>1&&g.MeasureString(label,Face(11)).Width>108)label=label.Substring(1);
+        Txt(label,x+18,213,11,BagRefLight,false,0,108);
+        Hit(x,202,w-19,24,()=>{bagSearchFocus=true;});
+        if(bagSearch.Length>0){
+            Txt("×",x+w-9,213,15,BagRefLight,true);
+            Hit(x+w-19,201,21,26,()=>{bagSearch="";bagScroll=0;bagSearchFocus=true;});
+        }else Hit(x+w-19,201,21,26,()=>{bagSearchFocus=true;});
+
+        Txt("Предметы",x,253,16,BagRefLight,false,0);
+        Box(x,271,w,1,BagRefLine);
+        for(int j=-1;j<bagOrder.Length;j++){
+            int categoryFilter=j<0?-1:bagOrder[j],y=304+(j+1)*20;
+            string name=j<0?"Все":bagGroupNames[categoryFilter];
+            int count=j<0?matches:filtered[categoryFilter].Length;
+            bool on=categoryFilter==bagCategory,hover=Over(x,y-9,w,19);
+            if(on)BagRefArrow(x+3,y,BagRefActive);
+            Txt(name,x+17,y,12,on||hover?BagRefLight:BagRefLabel,false,0,w-33);
+            if(on||hover||bagSearch.Length>0)BagRefRight(count.ToString(),x+w,y,10,on?BagRefActive:BagRefLabel);
+            Hit(x,y-9,w,19,()=>{bagCategory=categoryFilter;bagScroll=0;bagSearchFocus=false;});
         }
-        Box(x+12,520,w-24,1,BagRim);
-        Txt("В рюкзаке: "+total+" видов",x+14,538,13,BagMuted);
-        Btn(x+11,559,w-22,44,"Текущая сборка",()=>BagOpenAssembly(),false,15);
+        BagFlatButton(x,486,w,25,"Текущая сборка",()=>BagOpenAssembly());
+        BagFlatButton(x,519,w,25,"Магазин",()=>PanelMode(3));
+        BagFlatButton(x,552,w,25,"Профиль",()=>PanelMode(6));
+        Txt("Колесо   Прокрутка",x,632,10,BagRefLabel,false,0);
+        Txt("ЛКМ   Осмотреть",x,650,10,BagRefLabel,false,0);
+    }
+    void BagRefArrow(int x,int y,int c){
+        using(var b=new SolidBrush(C(c)))g.FillPolygon(b,new[]{new Point(x,y-5),new Point(x+5,y),new Point(x,y+5)});
+    }
+    void BagRefRail(int y,int kind,bool active,Action action){
+        const int x=42;
+        int color=active?BagRefActive:Over(x-17,y-17,34,34)?BagRefLight:0xbdbeb6;
+        Oval(x,y,24,24,color,255,false,2.2f);
+        if(kind==0){
+            Line(x-7,y-1,x+7,y-1,color,1.4f);Line(x-7,y-1,x-5,y+5,color,1.4f);
+            Line(x+7,y-1,x+5,y+5,color,1.4f);Line(x-5,y+5,x+5,y+5,color,1.4f);Line(x-4,y-5,x+4,y-5,color,1.4f);
+        }else if(kind==1){
+            Box(x-5,y-4,10,9,color);Box(x-3,y-6,6,4,color);Box(x-3,y,6,1,BagRefInk);
+        }else if(kind==2){
+            Oval(x,y-3,6,6,color,255,true);Oval(x,y+4,11,5,color,255,true);
+        }else if(kind==3){
+            Line(x-5,y+6,x+6,y-6,color,1.7f);Line(x-6,y+3,x+3,y-6,color,.9f);
+            Oval(x-1,y+2,4,4,color,255,false,1.0f);
+        }else Txt("?",x,y,16,color,true);
+        Hit(x-16,y-16,32,32,action);
+    }
+    void BagFlatButton(int x,int y,int w,int h,string label,Action action,bool strong=false,int size=12){
+        bool over=Over(x,y,w,h);
+        Box(x,y,w,h,strong?BagRefActive:over?BagRefLine:0x65655c,230);
+        Box(x+1,y+1,w-2,h-2,strong?0xa9b63b:over?0x56574c:0x35362f,255);
+        Txt(label,x+w/2,y+h/2,size,strong?0x1b2011:BagRefLight,true,1,w-10);
+        Hit(x,y,w,h,action);
+    }
+    void BagRefRight(string s,int right,int y,int size,int c){
+        using(var f=new StringFormat(StringFormat.GenericTypographic)){
+            f.Alignment=StringAlignment.Far;f.LineAlignment=StringAlignment.Center;f.FormatFlags=StringFormatFlags.NoWrap;
+            using(var b=new SolidBrush(C(c)))g.DrawString(s,Face(size,0),b,new PointF(right,y),f);
+        }
     }
     void BagOverviewCard(BagEntry entry,int x,int y){
         int slot=entry.slot,id=entry.id;
         bool active=slot==BagFood?id==bait:
             slot==12?IceJig&&Owns(slot,id):BagSlots(method).Contains(slot)&&equipped[slot]==id;
-        bool over=Over(x,Math.Max(y,BagBodyY),159,Math.Min(y+110,BagBodyY+BagBodyH)-Math.Max(y,BagBodyY));
-        Tile(x,y,159,110,over?Gold:active?0x38766d:BagRim,255,5);
-        Tile(x+1,y+1,157,108,over?0x264858:0x132f45,255,4);
-        Tile(x+4,y+4,151,64,over?0x284e5d:BagTile,255,4);
-        DrawBagOverviewIcon(slot,id,x+6,y+5);
-        if(active){Tile(x+8,y+7,49,17,0x14505a,237,4);Txt("Снасть",x+32,y+15,11,Aqua,true);}
-        Txt(BagName(slot,id),x+79,y+80,14,Light,true,1,151);
-        string fact=slot==BagFood?"Стартовый запас":slot==6?LineStock(id)+" м в запасе":Stat(slot,id);
-        Txt(fact,x+79,y+99,12,slot==6?Aqua:Ice,true,1,151);
-        int top=Math.Max(y,BagBodyY),bottom=Math.Min(y+110,BagBodyY+BagBodyH);
-        Hit(x,top,159,bottom-top,()=>BagOpenEntry(slot,id));
+        int top=Math.Max(y,BagBodyY),bottom=Math.Min(y+BagRefCardH,BagBodyY+BagBodyH);
+        bool over=Over(x,top,BagRefCardW,bottom-top);
+        Box(x,y,BagRefCardW,BagRefCardH,over?0x575751:BagRefCard,208);
+        DrawBagOverviewIcon(slot,id,x+5,y+5,BagRefCardW-10,94);
+        Oval(x+14,y+14,10,10,BagRefLight,255,false,1.0f);
+        Txt("i",x+14,y+13,9,BagRefLight,true,1);
+        if(active){
+            for(int j=0;j<3;j++){
+                Box(x+9+j*2,y+22+j*2,7,1,BagRefActive);
+                Box(x+9+j*2,y+22+j*2,1,7,BagRefActive);
+            }
+            Box(x+13,y+32,7,1,BagRefActive);Box(x+19,y+26,1,7,BagRefActive);
+        }
+        BagCardStats(slot,id,x,y);
+        Box(x+5,y+150,BagRefCardW-10,1,BagRefLine,233);
+        string group=slot==BagFood?"Стартовый запас":category[slot];
+        Txt(group,x+BagRefCardW/2,y+168,9,BagRefLight,true,1,BagRefCardW-10);
+        string name=BagName(slot,id);
+        int split=BagNameSplit(name,BagRefCardW-9,11);
+        if(split<name.Length){
+            Txt(name.Substring(0,split),x+BagRefCardW/2,y+181,11,BagRefLight,true,1,BagRefCardW-8);
+            Txt(name.Substring(split).TrimStart(),x+BagRefCardW/2,y+194,11,BagRefLight,true,1,BagRefCardW-8);
+        }else Txt(name,x+BagRefCardW/2,y+185,11,BagRefLight,true,1,BagRefCardW-8);
+        if(slot<6||slot==6||slot==7){
+            int w=slot==6?(int)(BagRefCardW*Clamp(LineStock(id)/(double)Math.Max(1,LinePackMeters(id)),0,1)):BagRefCardW;
+            Box(x,y+BagRefCardH-4,BagRefCardW,4,0xa0a194);
+            if(w>0)Box(x,y+BagRefCardH-4,w,4,BagRefActive);
+        }
+        if(over){
+            Box(x,y,BagRefCardW,1,BagRefLight);Box(x,y+BagRefCardH-1,BagRefCardW,1,BagRefLight);
+            Box(x,y,1,BagRefCardH,BagRefLight);Box(x+BagRefCardW-1,y,1,BagRefCardH,BagRefLight);
+        }
+        Hit(x,top,BagRefCardW,bottom-top,()=>BagOpenEntry(slot,id));
+    }
+    int BagNameSplit(string name,int max,int size){
+        if(g.MeasureString(name,Face(size,1)).Width<=max)return name.Length;
+        int split=name.IndexOf(' ');
+        if(split<=0)return name.Length;
+        for(int next=name.IndexOf(' ',split+1);next>0;next=name.IndexOf(' ',next+1)){
+            if(g.MeasureString(name.Substring(0,next),Face(size,1)).Width>max)break;
+            split=next;
+        }
+        return split;
+    }
+    void BagCardStats(int s,int id,int x,int y){
+        if(s<6){
+            BagCardFact("Длина",SpecDecimal(RodLengthCm(s,id)/100d)+" м",x,y+108);
+            BagCardFact("Нагрузка",N(Rating(s,id))+" кг",x,y+121);
+            BagCardFact("Намотка",LineMetersForRod(s)+" м",x,y+134);
+        }else if(s==6){
+            BagCardFact("Диаметр",SpecDecimal(LineDiameterUm(id)/1000d)+" мм",x,y+108);
+            BagCardFact("Нагрузка",N(Rating(s,id))+" кг",x,y+121);
+            BagCardFact("Остаток",LineStock(id)+" м",x,y+134);
+        }else if(s==7){
+            BagCardFact("Фрикцион",N(ReelBrake(id))+" кгс",x,y+121);
+            BagCardFact("Подмотка","+"+(int)Math.Round(GearTier(s,id)*5.8)+"%",x,y+134);
+        }else if(s==8){
+            BagCardFact("Нагрузка",N(Rating(s,id))+" кг",x,y+121);
+            BagCardFact("Подсечка","+"+SpecDecimal(GearTier(s,id)*.093)+" с",x,y+134);
+        }else if(s==9||s==10){
+            BagCardFact("Масса",LureWeight(s,id)+" г",x,y+121);
+            BagCardFact("Ход","×"+SpecDecimal(LureSweep(s,id)),x,y+134);
+        }else if(s==11)BagCardFact("Бурение","+"+(10*GearTier(s,id))+"%",x,y+134);
+        else if(s==12)BagCardFact("Режим","Подо льдом",x,y+134);
+        else BagCardFact("Запас","∞",x,y+134);
+    }
+    void BagCardFact(string label,string value,int x,int y){
+        Txt(label,x+5,y,9,BagRefLight,false,0,54);
+        BagRefRight(value,x+BagRefCardW-6,y,9,BagRefLight);
     }
     void DrawBagOverviewIcon(int slot,int id,int x,int y){
-        int key=slot*40+id;
+        DrawBagOverviewIcon(slot,id,x,y,147,61);
+    }
+    void DrawBagOverviewIcon(int slot,int id,int x,int y,int w,int h){
+        int key=((slot*64+id)*1024+w)*1024+h;
         Bitmap image;
         if(!bagOverviewIcons.TryGetValue(key,out image)){
             if(bagOverviewIcons.Count==0)
@@ -197,26 +304,24 @@ partial class Game {
                     foreach(var icon in bagOverviewIcons.Values)icon.Dispose();
                     bagOverviewIcons.Clear();
                 };
-            // Cache only visible models as they are browsed; full-resolution
-            // vectors are still drawn in the inspection window.
-            image=new Bitmap(147,61,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            image=new Bitmap(w,h,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
             Graphics live=g;
             using(var target=Graphics.FromImage(image)){
                 g=target;
-                try{TacklePortrait(slot,id,0,0,147,61);}
+                try{TacklePortrait(slot,id,0,0,w,h);}
                 finally{g=live;}
             }
             bagOverviewIcons[key]=image;
         }
-        g.DrawImage(image,x,y,147,61);
+        g.DrawImage(image,x,y,w,h);
     }
     void BagOverviewScrollbar(int max,int height){
-        const int x=1175,w=8,y=BagBodyY,h=BagBodyH;
-        Tile(x,y,w,h,0x0d2539,255,2);
+        const int x=1262,w=3,y=117,h=577;
+        Box(x,y,w,h,0x9b9b91,90);
         if(max<=0)return;
-        int size=Math.Max(32,h*BagBodyH/height),pos=y+(h-size)*bagScroll/max;
-        Tile(x,pos,w,size,Over(x-5,y,w+10,h)?Aqua:0x678e9d,255,2);
-        Hit(x-3,y,w+13,h,()=>{
+        int size=Math.Max(17,h*BagBodyH/height),pos=y+(h-size)*bagScroll/max;
+        Box(x,pos,w,size,Over(x-6,y,w+12,h)?BagRefActive:BagRefLight);
+        Hit(x-7,y,w+14,h,()=>{
             int target=(int)Math.Round((my-y-size/2.0)*max/(h-size));
             BagScrollBy(target-bagScroll);
         });

@@ -47,6 +47,7 @@ partial class Game {
             ReleaseSurface();
             if(background!=null)background.Dispose();
             if(dialogBase!=null)dialogBase.Dispose();
+            if(referenceBackdrop!=null)referenceBackdrop.Dispose();
             if(depthMap!=null)depthMap.Dispose();
             foreach(Font f in fonts.Values)f.Dispose();
             timeEndPeriod(1);

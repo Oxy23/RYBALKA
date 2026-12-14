@@ -152,7 +152,7 @@ partial class Game : Form {
         };
         KeyDown+=(s,e)=>{if(keys.Add(e.KeyCode))Key(e.KeyCode);};
         KeyUp+=(s,e)=>{keys.Remove(e.KeyCode);if(e.KeyCode==Keys.Space)Release();};
-        KeyPress+=(s,e)=>{if(overlay==5&&BagSearchChar(e.KeyChar))e.Handled=true;};
+        KeyPress+=(s,e)=>{if(overlay==5&&BagSearchChar(e.KeyChar)||overlay==3&&ShopSearchChar(e.KeyChar))e.Handled=true;};
         Deactivate+=(s,e)=>{hasFocus=false;held=false;keys.Clear();if(!loopTest&&!menu&&state!=Play.Result&&overlay==0)paused=true;};
         Activated+=(s,e)=>{hasFocus=true;frames=0;fpsAt=previous=nextFrame=watch.Elapsed.TotalSeconds;};
         if(!test)StartLoop();
@@ -167,6 +167,7 @@ partial class Game : Form {
         if(k==Keys.F3){showFPS=!showFPS;Invalidate();return;}
         if(k==Keys.F11){FullScreen();return;}
         if(overlay==5&&BagSearchKey(k))return;
+        if(overlay==3&&ShopSearchKey(k))return;
         if(k==Keys.Escape){Back();return;}
         if(paused){if(k==Keys.Space||k==Keys.P)paused=false;return;}
         if(k==Keys.M){ToggleSound();return;}

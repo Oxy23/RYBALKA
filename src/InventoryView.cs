@@ -7,15 +7,16 @@ partial class Game {
     const int BagPageSize=6;
     int bagPage,bagInspect=-1,bagViewSlot=-1,bagViewMethod=-1;
     int[] bagViewDraft;
-    const int BagDeep=0x0d2539,BagTile=0x16394f,BagRim=0x31566f,BagMuted=0x8eb2c4;
+    const int BagDeep=0x32342f,BagTile=0x3e403a,BagRim=0x616359,BagMuted=0xa9aba0;
+    void BagDetailBox(int x,int y,int w,int h,int color,int alpha=255,int radius=0){Box(x,y,w,h,color,alpha);}
 
     void Inventory(){
-        DialogFrame(bagOverview?"Рюкзак":"Сборка снасти");
-        Txt(places[place]+"   /   "+seasons[season],bagOverview?284:350,94,16,Ice,false,1,270);
-        if(!bagOverview)Btn(642,74,128,42,"К вещам",()=>BagBackToOverview(),false,15);
-        Btn(782,74,141,42,"Профиль",()=>PanelMode(6),false,16);
-        Btn(934,74,187,42,"B   Магазин",()=>PanelMode(3),false,17);
+        ReferenceShell(bagOverview?"Рюкзак":"Сборка снасти",false);
         if(bagOverview){InventoryOverview();return;}
+        BagFlatButton(97,98,142,31,"‹   К предметам",()=>BagBackToOverview());
+        Txt(places[place]+"   /   "+seasons[season],287,114,13,BagRefLabel,false,0,410);
+        BagFlatButton(869,98,137,31,"Профиль",()=>PanelMode(6));
+        BagFlatButton(1017,98,165,31,"B   Магазин",()=>PanelMode(3));
         int[] ids=BagVisibleIds();
         BagInspectContext(ids);
         BagMethodsView();
@@ -39,24 +40,24 @@ partial class Game {
     }
 
     void BagMethodsView(){
-        Txt("СПОСОБ ЛОВЛИ",100,157,14,Ice);
+        Txt("СПОСОБ ЛОВЛИ",100,157,14,BagRefLabel);
         for(int j=0;j<gear.Length;j++){
             int m=j,y=178+j*30;
             bool available=BagAvailable(m),on=bagMethod==m;
-            Tile(96,y,178,27,on?Gold:Over(96,y,178,27)?0x355d72:Ink,255,4);
-            Oval(110,y+13,7,7,on?Ink:available?Aqua:0x507088,255,available);
-            Txt(gear[m],122,y+13,15,on?Ink:available?Light:BagMuted,false,1,141);
-            if(m==method&&!menu){Box(261,y+6,3,14,on?Ink:Aqua);Box(257,y+9,3,8,on?Ink:Aqua);}
+            BagDetailBox(96,y,178,27,on?BagRefActive:Over(96,y,178,27)?0x535748:BagDeep,255,4);
+            Oval(110,y+13,7,7,on?BagDeep:available?BagRefActive:0x757768,255,available);
+            Txt(gear[m],122,y+13,15,on?BagDeep:available?BagRefLight:BagMuted,false,1,141);
+            if(m==method&&!menu){Box(261,y+6,3,14,on?BagDeep:BagRefActive);Box(257,y+9,3,8,on?BagDeep:BagRefActive);}
             Hit(96,y,178,27,()=>{if(bagMethod!=m)BagMethod(m);});
         }
-        Oval(105,550,8,8,Aqua,255,true);
-        Txt("Доступно на водоёме",115,550,14,Ice,false,1,153);
+        Oval(105,550,8,8,BagRefActive,255,true);
+        Txt("Доступно на водоёме",115,550,14,BagRefLabel,false,1,153);
     }
 
     void BagGridView(int[] ids){
         int slot=bagSlot;
-        Txt("ПРЕДМЕТЫ   /   "+(slot==BagFood?BagLabel(slot).ToUpperInvariant():category[slot].ToUpperInvariant()),288,157,14,Ice,false,1,419);
-        Txt(ids.Length+" вид.",795,157,14,Aqua,true,1,68);
+        Txt("ПРЕДМЕТЫ   /   "+(slot==BagFood?BagLabel(slot).ToUpperInvariant():category[slot].ToUpperInvariant()),288,157,14,BagRefLabel,false,1,419);
+        Txt(ids.Length+" вид.",795,157,14,BagRefActive,true,1,68);
         Txt("Выберите карточку, затем установите предмет в сборку",289,179,14,BagMuted,false,1,536);
         int pages=Math.Max(1,(ids.Length+BagPageSize-1)/BagPageSize);
         int rodFamily=rodSlot[bagMethod],rodModel=bagDraft[rodFamily];
@@ -67,21 +68,21 @@ partial class Game {
             bool has=k<ids.Length;
             int id=has?ids[k]:-1;
             bool selected=has&&id==bagInspect,chose=has&&bagDraft[slot]==id,hover=has&&Over(x,y,172,140);
-            Tile(x,y,172,140,selected?Gold:chose?0x59baa4:has?BagRim:0x1b3d53,255,6);
-            Tile(x+1,y+1,170,138,selected?0x254655:hover?0x23475a:has?BagDeep:0x112d44,255,5);
+            BagDetailBox(x,y,172,140,selected?BagRefActive:chose?0x828a4b:has?BagRim:0x47493f,255,6);
+            BagDetailBox(x+1,y+1,170,138,selected?0x484b3d:hover?0x424538:has?BagDeep:0x31332b,255,5);
             if(!has){
-                if(ids.Length!=0){Line(x+80,y+67,x+92,y+67,0x325670,1.3f);}
+                if(ids.Length!=0){Line(x+80,y+67,x+92,y+67,0x656858,1.3f);}
                 continue;
             }
-            Tile(x+6,y+5,160,79,selected?0x1d3d4d:BagTile,255,5);
+            BagDetailBox(x+6,y+5,160,79,selected?0x4a4b3d:BagTile,255,5);
             TacklePortrait(slot,id,x+9,y+8,154,70);
             if(chose||id==wound){
-                Tile(x+8,y+7,71,20,0x083c3f,244,4);
-                Txt(slot==12?"Есть":id==wound?"Намотана":"В наборе",x+43,y+16,12,Aqua,true);
+                BagDetailBox(x+8,y+7,71,20,0x444922,244,4);
+                Txt(slot==12?"Есть":id==wound?"Намотана":"В наборе",x+43,y+16,12,BagRefActive,true);
             }
-            Txt(BagName(slot,id),x+85,y+96,16,Light,true,1,158);
-            Txt(slot==BagFood?"В стартовом запасе":Stat(slot,id),x+85,y+116,13,Ice,true,1,160);
-            if(slot==6)Txt(LineStock(id)+" м в запасе",x+85,y+132,12,LineStock(id)>0?Aqua:BagMuted,true,1,159);
+            Txt(BagName(slot,id),x+85,y+96,16,BagRefLight,true,1,158);
+            Txt(slot==BagFood?"В стартовом запасе":Stat(slot,id),x+85,y+116,13,BagRefLabel,true,1,160);
+            if(slot==6)Txt(LineStock(id)+" м в запасе",x+85,y+132,12,LineStock(id)>0?BagRefActive:BagMuted,true,1,159);
             else if(slot<6){
                 int code=GearTier(slot,id);
                 int tone=tierColor[Math.Max(0,Math.Min(tierColor.Length-1,code))];
@@ -90,18 +91,18 @@ partial class Game {
             Hit(x,y,172,140,()=>{bagInspect=id;bagNote="";});
         }
         if(ids.Length==0){
-            Txt(slot==12?"Эхолот ещё не куплен":"Здесь пока пусто",556,286,23,Light,true);
-            Txt("Загляните в магазин снастей",556,328,16,Ice,true);
+            Txt(slot==12?"Эхолот ещё не куплен":"Здесь пока пусто",556,286,23,BagRefLight,true);
+            Txt("Загляните в магазин снастей",556,328,16,BagRefLabel,true);
         }
         int page=bagPage;
-        if(page>0)Btn(287,514,45,33,"‹",()=>BagSetPage(page-1,ids),false,24);
-        else{Tile(287,514,45,33,BagDeep);Txt("‹",309,530,24,0x476a82,true);}
-        Txt((page+1)+" / "+pages,370,530,15,Ice,true,1,51);
-        if(page+1<pages)Btn(407,514,45,33,"›",()=>BagSetPage(page+1,ids),false,24);
-        else{Tile(407,514,45,33,BagDeep);Txt("›",429,530,24,0x476a82,true);}
+        if(page>0)BagFlatButton(287,514,45,33,"‹",()=>BagSetPage(page-1,ids),false,24);
+        else{BagDetailBox(287,514,45,33,BagDeep);Txt("‹",309,530,24,0x787b6f,true);}
+        Txt((page+1)+" / "+pages,370,530,15,BagRefLabel,true,1,51);
+        if(page+1<pages)BagFlatButton(407,514,45,33,"›",()=>BagSetPage(page+1,ids),false,24);
+        else{BagDetailBox(407,514,45,33,BagDeep);Txt("›",429,530,24,0x787b6f,true);}
         if(slot!=BagFood)
-            Btn(550,510,271,39,"В магазин: "+category[slot],()=>{PanelMode(3);ShopSelect(slot);},false,15);
-        else Txt("Наживки не расходуются",695,530,15,Ice,true,1,246);
+            BagFlatButton(550,510,271,39,"В магазин: "+category[slot],()=>{PanelMode(3);ShopSelect(slot);},false,15);
+        else Txt("Наживки не расходуются",695,530,15,BagRefLabel,true,1,246);
     }
     void BagSetPage(int page,int[] ids){
         if(page<0||page*BagPageSize>=ids.Length)return;
@@ -112,7 +113,7 @@ partial class Game {
     void BagBrowseWheel(int delta){
         if(overlay!=5||delta==0)return;
         if(bagOverview){
-            if(Over(96,BagBodyY,1092,BagBodyH))BagScrollBy(-Math.Sign(delta)*Math.Max(1,Math.Abs(delta)/120)*76);
+            if(Over(76,BagBodyY,1204,BagBodyH))BagScrollBy(-Math.Sign(delta)*Math.Max(1,Math.Abs(delta)/120)*66);
             return;
         }
         if(!Over(287,148,535,400))return;
@@ -124,76 +125,77 @@ partial class Game {
 
     void BagDetailsView(){
         int slot=bagSlot,id=bagInspect;
-        Tile(838,146,344,409,BagDeep,255,7);
-        Box(850,165,3,70,Gold);
+        BagDetailBox(838,146,344,409,BagDeep,255,7);
+        Box(850,165,3,70,BagRefActive);
         if(id>=0){
-            Txt(BagName(slot,id),861,166,19,Light,false,1,304);
+            Txt(BagName(slot,id),861,166,19,BagRefLight,false,1,304);
             TacklePortrait(slot,id,864,177,294,68);
             string stat=slot==BagFood?"Из стартового запаса":Stat(slot,id);
-            Txt(stat,1010,255,14,Aqua,true,1,313);
+            Txt(stat,1010,255,14,BagRefActive,true,1,313);
             if(slot==6){
                 int family=rodSlot[bagMethod],model=bagDraft[family];
                 bool wound=model>=0&&FittedLineId(family,model)==id;
                 string stock=LineStock(id)+" м в запасе   /   "+(wound?
                     "намотано "+FittedLineMeters(family,model)+" м":"нужно "+LineMetersForRod(family)+" м");
-                Txt(stock,1010,276,14,wound?Aqua:Ice,true,1,316);
+                Txt(stock,1010,276,14,wound?BagRefActive:BagRefLabel,true,1,316);
             }
         }else{
             int rod=rodSlot[bagMethod],fitted=bagDraft[rod];
-            Txt(slot==12?"Эхолот необязателен":"Выберите предмет",860,166,18,Light,false,1,304);
+            Txt(slot==12?"Эхолот необязателен":"Выберите предмет",860,166,18,BagRefLight,false,1,304);
             if(fitted>=0)RodPortrait(rod,fitted,865,177,292,70);
         }
 
         bool mounted=id>=0&&id==bagDraft[slot];
         if(id>=0&&!mounted&&slot!=12&&!BagLocked)
-            Btn(852,290,196,30,"Установить",()=>BagPick(slot,id),true,15);
+            BagFlatButton(852,290,196,30,"Установить",()=>BagPick(slot,id),true,15);
         else{
-            Tile(852,290,196,30,0x1d414f,255,4);
-            Txt(slot==12?id>=0?"Активен в лунке":"Необязательно":mounted?"Выбран для сборки":"Установить",950,304,14,mounted||slot==12?Aqua:BagMuted,true);
+            BagDetailBox(852,290,196,30,0x3f4339,255,4);
+            Txt(slot==12?id>=0?"Активен в лунке":"Необязательно":mounted?"Выбран для сборки":"Установить",950,304,14,mounted||slot==12?BagRefActive:BagMuted,true);
         }
-        if(slot!=12&&!BagLocked&&bagDraft[slot]>=0)Btn(1057,290,108,30,"Снять",()=>BagRemove(slot),false,14);
-        Txt("СБОРКА   /   "+gear[bagMethod].ToUpperInvariant(),850,338,13,Ice,false,1,313);
+        if(slot!=12&&!BagLocked&&bagDraft[slot]>=0)BagFlatButton(1057,290,108,30,"Снять",()=>BagRemove(slot),false,14);
+        Txt("СБОРКА   /   "+gear[bagMethod].ToUpperInvariant(),850,338,13,BagRefLabel,false,1,313);
 
         int[] slots=BagSlots(bagMethod);
         for(int j=0;j<slots.Length;j++){
             int s=slots[j],choice=bagDraft[s],y=350+25*j;
             bool on=s==bagSlot,present=BagValid(bagMethod,s,choice);
-            Tile(850,y,317,23,on?0x2a5263:Over(850,y,317,23)?0x25495d:0x152f46,255,3);
-            Txt(BagLabel(s),858,y+11,13,on?Aqua:Ice,false,1,105);
+            BagDetailBox(850,y,317,23,on?0x494e3b:Over(850,y,317,23)?0x45473c:0x3b3e35,255,3);
+            Txt(BagLabel(s),858,y+11,13,on?BagRefActive:BagRefLabel,false,1,105);
             Txt(present?BagName(s,choice):s==12?"Не куплен":"Выберите предмет",
-                977,y+11,13,present?Light:s==12?Ice:Gold,false,1,166);
-            Txt("›",1156,y+10,18,on?Aqua:Ice,true);
+                977,y+11,13,present?BagRefLight:s==12?BagRefLabel:BagRefActive,false,1,166);
+            Txt("›",1156,y+10,18,on?BagRefActive:BagRefLabel,true);
             Hit(850,y,317,23,()=>{bagSlot=s;bagNote="";});
         }
         int missing=BagMissing(bagMethod,bagDraft);
         if(missing<0){
             int weak=rodSlot[bagMethod];
             foreach(int s in new[]{6,8})if(Rating(s,bagDraft[s])<Rating(weak,bagDraft[weak]))weak=s;
-            Txt("Нагрузка "+N(Rating(weak,bagDraft[weak]))+" кг   /   предел: "+BagLabel(weak).ToLowerInvariant(),1009,540,14,Aqua,true,1,314);
-        }else Txt("Не хватает: "+BagLabel(missing).ToLowerInvariant(),1009,540,14,Gold,true,1,314);
+            Txt("Нагрузка "+N(Rating(weak,bagDraft[weak]))+" кг   /   предел: "+BagLabel(weak).ToLowerInvariant(),1009,540,14,BagRefActive,true,1,314);
+        }else Txt("Не хватает: "+BagLabel(missing).ToLowerInvariant(),1009,540,14,BagRefActive,true,1,314);
     }
 
     void BagControls(){
-        Tile(96,572,1086,74,Ink);
-        Txt("ЗАКРЕПИТЬ СБОРКУ   /   НА ВОДЕ: 1–3",109,588,13,Ice);
+        BagDetailBox(96,572,1086,74,BagDeep);
+        Txt("ЗАКРЕПИТЬ СБОРКУ   /   НА ВОДЕ: 1–3",109,588,13,BagRefLabel);
         for(int j=0;j<3;j++){
             int i=j,x=108+149*j;
             string label=(i+1)+"   "+(quickKits[i]==null?"пусто":gear[quickMethod[i]]);
-            Btn(x,601,142,34,label,()=>BagPin(i),false,15);
+            BagFlatButton(x,601,142,34,label,()=>BagPin(i),false,15);
         }
         string why=BagReason(false),lineInfo=bagSlot==6?BagLineNote():"";
         string message=why!=""?why:bagNote!=""?bagNote:lineInfo!=""?lineInfo:"Выберите предмет, затем возьмите снасть";
-        Txt(message,728,597,15,why!=""?Gold:Aqua,true,1,324);
-        Txt("Esc   Назад к предметам",728,622,14,Ice,true,1,324);
+        Txt(message,728,597,15,why!=""?BagRefActive:BagRefActive,true,1,324);
+        Txt("Esc   Назад к предметам",728,622,14,BagRefLabel,true,1,324);
         string action=menu?"Взять на выезд":"Взять в руки";
-        if(why=="")Btn(904,584,267,49,action+"   [Enter]",()=>BagTake(),true,18);
-        else{Tile(904,584,267,49,Blue);Txt(action,1037,608,18,0x93afc1,true);}
+        if(why=="")BagFlatButton(904,584,267,49,action+"   [Enter]",()=>BagTake(),true,18);
+        else{BagDetailBox(904,584,267,49,BagRim);Txt(action,1037,608,18,0xb5b7a9,true);}
     }
 
     // Small standalone equipment thumbnails make every category recognizable
     // without borrowing store UI state or depending on artwork from another game.
     void TacklePortrait(int slot,int id,int x,int y,int w,int h){
         if(slot<6){RodPortrait(slot,id,x,y,w,h);return;}
+        if(slot==LineSlot){LinePortrait(id,x,y,w,h);return;}
         GraphicsState saved=g.Save();
         try{
             g.SetClip(new Rectangle(x,y,w,h),CombineMode.Intersect);
@@ -204,16 +206,7 @@ partial class Game {
             int tone=portraitInlays[(id%portraitInlays.Length+slot*7)%portraitInlays.Length];
             int shade=PortraitBlend(tone,0x142632,.69);
             Oval(0,28,95,5,0x051525,115,true);
-            if(slot==6){
-                g.RotateTransform(-13f);
-                Box(-24,-15,48,31,shade);
-                for(int i=-13;i<17;i+=3)Line(-24,i,24,i,tone,1.35f,237);
-                Oval(0,17,61,14,0x8ba9b2,255,true);
-                Oval(0,-16,61,18,0xd4e7e8,255,true);
-                Oval(0,-16,38,10,shade,255,true);
-                Oval(0,-16,19,5,0x0f2332,255,true);
-                Line(21,8,54,23,tone,1.6f);
-            }else if(slot==7){
+            if(slot==7){
                 g.RotateTransform(-18f);
                 Box(-22,-7,44,23,shade);Oval(-11,5,55,43,shade,255,true);
                 Oval(-11,5,52,40,tone,242,false,2.1f);Oval(-14,4,34,32,0x304b60,255,true);
