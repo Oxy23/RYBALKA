@@ -195,6 +195,7 @@ partial class Game {
     }
     void Claim(bool release){
         if(state!=Play.Result)return;
+        CaptureProfileCatch();
         total++;counts[species]++;best[species]=Math.Max(grams,best[species]);
         xp+=fishXP*(release?2:1);if(!release)coins+=price;
         int n=quest%need.Length;
@@ -235,7 +236,7 @@ partial class Game {
             case Play.Drill:
                 heat=Clamp(heat+dt*(held?.65:-1.08),0,1);
                 if(held){
-                    drilled+=dt*(.31*(1+.1*equipped[11]))*(heat>.92?.08:1);
+                    drilled+=dt*(.31*(1+.1*GearTier(11,equipped[11])))*(heat>.92?.08:1);
                     if(soundWait<0){Sound(5);soundWait=.25;}
                 }
                 if(drilled>=1){holes.Add(new Hole(px,py));state=Play.Ready;held=false;Tell("Лунка готова! Нажмите на неё, чтобы начать ловлю.");Sound(1);}

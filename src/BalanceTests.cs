@@ -37,8 +37,11 @@ partial class Game{
             int balance=coins;
             item=3;Buy();
             Check(Owns(slot,3)&&equipped[slot]==0&&coins==balance-Cost(slot,3),"buy into backpack "+slot);
-            item=0;Buy();item=3;Buy();
-            Check(equipped[slot]==0&&coins==balance-Cost(slot,3),"duplicate purchase "+slot);
+            int remaining=coins;
+            int stock=slot==LineSlot?LineStock(3):0;
+            item=3;Buy();
+            Check(equipped[slot]==0&&coins==remaining-(slot==LineSlot?Cost(slot,3):0),"repeat purchase "+slot);
+            if(slot==LineSlot)Check(LineStock(3)==stock+LinePackMeters(3),"repeat spool packs");
             for(int j=1;j<10;j++)Check(Cost(slot,j)>Cost(slot,j-1),"price curve");
         }
         LoadProfile();Check(slots.All(i=>Owns(i,3)&&equipped[i]==0),"persist ownership separate from gear");
@@ -58,7 +61,7 @@ partial class Game{
         }
         File.WriteAllText("tests/prices.csv",priceList.ToString(),Encoding.UTF8);
         var products=new StringBuilder("Раздел;Модель;Характеристика;Цена\n");
-        for(int k=0;k<=12;k++)for(int j=0;j<(k==12?1:10);j++)products.AppendLine(category[k]+";"+ItemName(k,j)+";"+Stat(k,j)+";"+Cost(k,j));
+        for(int k=0;k<=12;k++)for(int j=0;j<ShopLimit(k);j++)products.AppendLine(category[k]+";"+ItemName(k,j)+";"+Stat(k,j)+";"+Cost(k,j));
         File.WriteAllText("tests/gear.csv",products.ToString(),Encoding.UTF8);
         menu=false;overlay=0;season=1;SelectWater(0);hour=6;weather=0;
         for(int id=0;id<2;id++){

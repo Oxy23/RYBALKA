@@ -126,7 +126,7 @@ partial class Game {
         }
         buttons.Clear();
         BeginViewport(gr,scale,x0,y0,dialogBase);
-        if(overlay==1)Journal();if(overlay==2)Help();if(overlay==3)Shop();if(overlay==4)Map();if(overlay==5)Inventory();
+        if(overlay==1)Journal();if(overlay==2)Help();if(overlay==3)Shop();if(overlay==4)Map();if(overlay==5)Inventory();if(overlay==6)ProfileView();
     }
     void RenderScene(Graphics gr,int width,int height,float scale,int x0,int y0){
         buttons.Clear();

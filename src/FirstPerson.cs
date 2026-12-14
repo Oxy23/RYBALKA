@@ -56,7 +56,7 @@ partial class Game {
             PointF pt=new PointF((float)(rx+(tx-rx)*t+tipShift*flex),(float)(ry+(ty-ry)*t-4*t*(1-t)*bend+tipDrop*flex));
             float d=(float)(17-14*t);
             Line(prev.X,prev.Y,pt.X,pt.Y,0x081326,d+3);
-            Line(prev.X,prev.Y,pt.X,pt.Y,j%7==0?tierColor[RodTier]:0x354459,d);
+            Line(prev.X,prev.Y,pt.X,pt.Y,j%7==0?tierColor[GearTier(RodSlot,RodTier)]:0x354459,d);
             Line(prev.X-1,prev.Y,pt.X-1,pt.Y,0xb7e6ea,1);
             if(j%7==0||j==32){
                 float sz=(float)(17-10*t);

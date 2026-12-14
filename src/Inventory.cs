@@ -45,12 +45,14 @@ partial class Game {
     bool BagValid(int m,int slot,int id){
         if(slot==BagFood)return id>=0&&id<foods.Length&&BagFoods(m).IndexOf("0123456789AB"[id])>=0;
         if(slot==12)return id==0&&Owns(12,0);
-        return slot>=0&&slot<GearKinds&&id>=0&&id<models.Length&&Owns(slot,id);
+        return slot>=0&&slot<GearKinds&&id>=0&&id<ShopLimit(slot)&&Owns(slot,id);
     }
     int[] BagDefault(int m){
         var a=new int[BagWidth];
         for(int i=0;i<GearKinds;i++)a[i]=BagValid(m,i,equipped[i])?equipped[i]:0;
         a[12]=0;
+        int family=rodSlot[m],mounted=FittedLineId(family,a[family]);
+        if(mounted>=0)a[LineSlot]=mounted;
         a[BagFood]=FoodId(BagFoods(m)[0]);
         return a;
     }
@@ -87,6 +89,7 @@ partial class Game {
             if(best>=0)BagMethod(best);
         }
         if(BagSlots(bagMethod).Contains(slot))bagSlot=slot;
+        BagOpenAssembly();
     }
     bool BagPick(int slot,int level){
         if(BagLocked){bagNote=BagBusyNote();return false;}
@@ -110,7 +113,11 @@ partial class Game {
         if(BagLocked)return BagBusyNote();
         if(!pin&&!BagAvailable(bagMethod))return "На этом водоёме сейчас недоступно";
         int missing=BagMissing(bagMethod,bagDraft);
-        return missing<0?"":"Не установлен компонент: "+BagLabel(missing).ToLowerInvariant();
+        if(missing>=0)return "Не установлен компонент: "+BagLabel(missing).ToLowerInvariant();
+        int family=rodSlot[bagMethod],line=bagDraft[LineSlot];
+        int use=MetresToFit(family,bagDraft[family],line);
+        if(use>LineStock(line))return "На намотку не хватает "+(use-LineStock(line))+" м лески";
+        return "";
     }
     void ApplyKit(int m,int[] a){
         foreach(int slot in BagSlots(m))
@@ -118,9 +125,18 @@ partial class Game {
         bait=BagValid(m,BagFood,a[BagFood])?a[BagFood]:FoodId(BagFoods(m)[0]);
     }
     void ApplySavedKit(int m){
-        if(savedKits[m]==null)return;
+        int family=rodSlot[m];
+        if(savedKits[m]==null){
+            int mounted=FittedLineId(family,equipped[family]);
+            if(mounted>=0)equipped[LineSlot]=mounted;
+            return;
+        }
         int[] a=BagPreset(m);
-        if(BagMissing(m,a)<0)ApplyKit(m,a);
+        if(BagMissing(m,a)<0){
+            int fitted=FittedLineId(family,a[family]);
+            // Q/E only picks a ready rod. It must not spend any metres.
+            if(fitted>=0){a[LineSlot]=fitted;ApplyKit(m,a);}
+        }
     }
     bool BagTake(){
         string reason=BagReason(false);
@@ -128,6 +144,10 @@ partial class Game {
         // Seed all other presets *before* changing the live reel/line. Older
         // players therefore keep their inherited kit in every fishing style.
         for(int m=0;m<gear.Length;m++)if(savedKits[m]==null)savedKits[m]=BagDefault(m);
+        int family=rodSlot[bagMethod];
+        if(!MountLine(family,bagDraft[family],bagDraft[LineSlot])){
+            bagNote="Не удалось намотать леску";return false;
+        }
         savedKits[bagMethod]=(int[])bagDraft.Clone();
         preferredMethod=bagMethod;
         SetGear(bagMethod);

@@ -4,7 +4,7 @@ using System.Linq;
 partial class Game {
     Random runRandom;
     static readonly double[] maxBrake={2,2.9,4,5.4,7.5,10,13,17,23,33};
-    readonly int[] dial=new int[10];
+    readonly int[] dial=new int[ShopLimit(7)];
     bool dialsChanged;
     // Keep reel adjustments separate so a previous build can still open the main profile.
     void ReadDials(){
@@ -12,7 +12,7 @@ partial class Game {
             string file=savePath+".reels";
             if(!File.Exists(file))return;
             int[] saved=File.ReadAllText(file).Split(' ').Select(int.Parse).ToArray();
-            if(saved.Length==dial.Length&&saved.All(n=>n>=0&&n<=30))saved.CopyTo(dial,0);
+            if(saved.Length>=10&&saved.Length<=dial.Length&&saved.All(n=>n>=0&&n<=30))saved.CopyTo(dial,0);
         }catch(Exception){Tell("Настройки катушек сброшены");}
     }
     void WriteDials(){
@@ -26,11 +26,11 @@ partial class Game {
     int Reel {get{return equipped[7];}}
     int DragSetting(int reel){
         if(dial[reel]!=0)return dial[reel];
-        return (int)Clamp(Math.Floor(29*.68*RigRating(RodSlot)/maxBrake[reel]),1,19);
+        return (int)Clamp(Math.Floor(29*.68*RigRating(RodSlot)/ReelBrake(reel)),1,19);
     }
     double DragLimit(int reel){
         int n=DragSetting(reel);
-        return n==30?double.PositiveInfinity:maxBrake[reel]*n/29;
+        return n==30?double.PositiveInfinity:ReelBrake(reel)*n/29;
     }
     string DragLabel(int reel){return DragSetting(reel)==30?"Блокировка":DragLimit(reel).ToString("0.00")+" кгс";}
     void AdjustDrag(int step){
@@ -42,12 +42,14 @@ partial class Game {
     // Force in kgf, lengths in metres, lateral displacement in view coordinates.
     double lineForce,reelSpeed,runDuration,runForce,runAngle,sideVelocity,offsetX,offsetY,spoolSpeed,stroke,rodFlex,strikeImpulse,clickTime;
     double reserve,rigLimit,rodLimit,loadRatio,mass,aggression,endurance;
+    double catchPeakForce;
+    double ProfileCatchPeak(){return catchPeakForce;}
     double RunIntensity {get{return surge<=0?0:Math.Sin(Math.PI*Math.Pow(1-surge/runDuration,.68))*runForce;}}
     void StartFight(){
         if(runRandom==null)runRandom=test?new Random(4217):new Random();
         state=Play.Fight; notice=0; elapsed=loose=surge=0; stamina=1;
         startDistance=distance=Winter?Math.Max(1.2,lureDepth):Clamp(Distance(640,609,px,py)*.079,6,46);
-        reserve=(Winter?21:48)+Reel*3;
+        reserve=(Winter?21:48)+GearTier(7,Reel)*3;
         rigLimit=RigRating(RodSlot);rodLimit=Rating(RodSlot,RodTier);
         loadRatio=GearPressure(grams);
         mass=grams*.001;
@@ -58,7 +60,7 @@ partial class Game {
         turnIn=.65+runRandom.NextDouble()*.65;fishDir=runRandom.Next(2)==0?-1:1;
         offsetX=offsetY=sideVelocity=spoolSpeed=reelSpeed=stroke=strikeImpulse=clickTime=0;
         lineForce=Math.Min(.33*rigLimit,Math.Min(DragLimit(Reel),.16+mass*.24));
-        tension=lineForce/rigLimit;rodFlex=FlexTarget();
+        tension=lineForce/rigLimit;rodFlex=FlexTarget();catchPeakForce=lineForce;
     }
     double FlexTarget(){
         return Clamp(Math.Sqrt(lineForce/rodLimit)*(.72+.44*mass/(mass+rodLimit)),0,1.12);
@@ -108,8 +110,9 @@ partial class Game {
         double demand=Math.Max(0,pull+leverage+winding);
         double brake=DragLimit(Reel);
         double force=Math.Min(brake,demand);
-        lineForce+=(force-lineForce)*(1-Math.Exp(-dt*(13+2*equipped[6])));
+        lineForce+=(force-lineForce)*(1-Math.Exp(-dt*(13+2*GearTier(6,equipped[6]))));
         lineForce=Math.Min(lineForce,brake);
+        catchPeakForce=Math.Max(catchPeakForce,lineForce);
         tension=lineForce/rigLimit;
         rodFlex+=(FlexTarget()-rodFlex)*(1-Math.Exp(-dt*12));
         if(tension>=1){Miss(BreakMessage());return;}
@@ -121,7 +124,7 @@ partial class Game {
         double grip=Clamp(lineForce/resistance,0,1.15);
         double recovery=held?Clamp((brake-pull-leverage)/Math.Max(.14,winding),0,1):0;
         double fatigue=(.044+.121*grip+.029*burst+.058*recovery+.035*Math.Max(0,-cross))*
-                       (.16+.84*Clamp(grip*2,0,1))*(1+RodTier*.025)/(1+.21*Math.Sqrt(mass));
+                       (.16+.84*Clamp(grip*2,0,1))*(1+GearTier(RodSlot,RodTier)*.025)/(1+.21*Math.Sqrt(mass));
         stamina=Math.Max(0,stamina-dt*fatigue/endurance);
         reelSpeed=recovery*(Winter?2.45:5.8)*(1+ReelBoost)*(1-.55*stamina)/(1+.25*loadRatio);
         double pump=Math.Max(0,stroke)*grip*(Winter?.9:2.4);

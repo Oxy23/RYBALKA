@@ -47,6 +47,7 @@ partial class Game {
     void Home(){
         Btn(25,22,152,45,"Журнал",()=>PanelMode(1),false,18,"\uE736");
         Btn(246,22,155,45,"I   Рюкзак",()=>PanelMode(5),false,18);
+        Btn(412,22,152,45,"K   Профиль",()=>PanelMode(6),false,18);
         Btn(188,22,47,45,"",()=>PanelMode(2),false,18,"\uE897");
         ToolsRow();
         Tile(497,189,286,33,Ink,218);Txt("Р Ы Б А Л К А   •   4   С Е З О Н А",640,204,15,Light,true);
@@ -75,6 +76,7 @@ partial class Game {
         Tile(486,20,240,48,Ink,221);Txt("Ветер "+(wind>=0?"→ ":"← ")+N(Math.Abs(wind))+" м/с",606,43,17,Light,true);
         Tile(486,74,240,25,Ink,222);Txt(Sea?(CurrentSpeed>=0?"Прилив":"Отлив"):waterTips[place],606,86,14,Ice,true);
         Btn(828,22,140,45,coins.ToString(),()=>PanelMode(3),false,19,"\uE7BF");
+        Btn(828,74,140,25,"K   Профиль",()=>PanelMode(6),false,14);
         Btn(978,22,46,45,"",()=>PanelMode(1),false,18,"\uE736");
         Btn(1034,22,46,45,"",()=>PanelMode(2),false,18,"\uE897");
         ToolsRow();
@@ -86,12 +88,12 @@ partial class Game {
         Btn(35,152,37,39,"",()=>CycleGear(-1),false,16,"\uE76B");
         Btn(234,152,37,39,"",()=>CycleGear(1),false,16,"\uE76C");
         Txt(gear[method],153,169,19,Light,true,1,158);
-        Btn(35,203,236,40,(MetalIce?lures[LureGrade]+"   "+LureMass+" г":foods[bait])+(FoodOptions.Length>1?"    •    Tab":""),()=>{if(MetalIce)OpenBagFor(Balance?9:10);else CycleFood();},false,17,"\uE8AB");
+        Btn(35,203,236,40,(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":foods[bait])+(FoodOptions.Length>1?"    •    Tab":""),()=>{if(MetalIce)OpenBagFor(Balance?9:10);else CycleFood();},false,17,"\uE8AB");
         if(CanDepth){
             Btn(35,255,37,39,"−",()=>ChangeDepth(Winter&&FishingNow?1:-1));Btn(234,255,37,39,"+",()=>ChangeDepth(Winter&&FishingNow?-1:1));
             Txt(Winter&&depth>=11.9?"Авто • дно":"Спуск  "+depth.ToString("0.##")+" м",153,274,17,Light,true);
         }else Txt(method==4?"По поверхности":method==2?"Проводка":method==8?"Живец у дна":"У дна",153,274,17,Ice,true);
-        Txt(series[RodSlot]+" "+models[RodTier]+"   •   "+N(RigRating(RodSlot))+" кг    [I]",153,310,15,Aqua,true,1,242);
+        Txt(ItemName(RodSlot,RodTier)+"   •   "+N(RigRating(RodSlot))+" кг    [I]",153,310,15,Aqua,true,1,242);
         Hit(25,295,250,30,()=>OpenBagFor(RodSlot));
         if(state==Play.Ready&&!Winter&&method!=9)Btn(22,340,262,42,lowCast?"C   Низкий заброс":"C   Высокий заброс",()=>lowCast=!lowCast,false,16);
         if(Winter&&state!=Play.Result&&(!CloseIce||TrapCount>0)){
@@ -146,7 +148,7 @@ partial class Game {
         int x=state==Play.Fight?22:992,y=state==Play.Fight?339:FishingNow?172:Winter?156:90;
         int color=DragLimit(Reel)>=RigRating(RodSlot)?Red:Aqua;
         Card(x,y,262,91);
-        Txt(ItemName(7,Reel)+"   /   "+N(maxBrake[Reel])+" кгс",x+131,y+20,16,Light,true);
+        Txt(ItemName(7,Reel)+"   /   "+N(ReelBrake(Reel))+" кгс",x+131,y+20,16,Light,true);
         Btn(x+13,y+37,40,40,"−",()=>AdjustDrag(-1));
         Btn(x+209,y+37,40,40,"+",()=>AdjustDrag(1));
         Txt("ФРИКЦИОН   "+DragSetting(Reel),x+131,y+45,13,Ice,true);
@@ -194,7 +196,7 @@ partial class Game {
             case Play.Drill:a="Бурение   "+(int)(100*drilled)+"%";b=heat>.76?"Отпустите ЛКМ, дайте буру остыть":"Держите ЛКМ, следите за нагревом";meter=heat;color=heat>.76?Red:Aqua;break;
             case Play.Bite:
             case Play.Wait:
-                if(IceJig){a=gear[method]+"   •   "+(MetalIce?lures[LureGrade]+"   "+LureMass+" г":foods[bait]);b="Дно   "+N(baseDepth)+" м    •    "+BottomName(HabitatAt(px,py,baseDepth))+"    •    Спуск   "+N(depth)+" м";break;}
+                if(IceJig){a=gear[method]+"   •   "+(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":foods[bait]);b="Дно   "+N(baseDepth)+" м    •    "+BottomName(HabitatAt(px,py,baseDepth))+"    •    Спуск   "+N(depth)+" м";break;}
                 a=gear[method]+"   •   "+foods[bait];b="Дно   "+N(LakeDepth(px,py))+" м    •    "+BottomName(HabitatAt(px,py,LakeDepth(px,py)))+"    •    "+(method==4?"Слабина "+(int)(slack*100)+"%":"Остаток лески "+(int)(lineLeft*100)+"%");break;
 
         }
@@ -335,7 +337,7 @@ partial class Game {
         Box(99,460,1082,2,0x31536b);
         string[] keysText={"Q / E   Снасть     •     Tab   Приманка     •     Колесо / ↑ ↓   Спуск     •     F   Прикорм     •     A / D   Фрикцион",
         "R   Смотать     •     T   Пропустить 3 часа и снять жерлицы     •     P   Пауза     •     F11   Полный экран",
-        "I   Рюкзак     •     1–3   Комплекты     •     B   Магазин     •     J   Журнал     •     M   Звук     •     H   Помощь     •     Esc   Назад"};
+        "I   Рюкзак     •     1–3   Комплекты     •     B   Магазин     •     K   Профиль     •     J   Журнал     •     H   Помощь     •     Esc   Назад"};
         for(int i=0;i<3;i++)Txt(keysText[i],102,498+i*40,18,Aqua,false,1,1074);
         Txt(SeasonTip,640,628,19,Gold,true);
     }

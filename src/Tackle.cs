@@ -1,15 +1,12 @@
 ﻿using System;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 partial class Game {
     const int GearKinds=12;
     readonly int[] owned=Enumerable.Repeat(1,GearKinds).ToArray(),equipped=new int[GearKinds];
     readonly double[] scarcity=new double[CountFish];
     static readonly string[] category={"Спиннинги","Поплавочные","Фидеры","Нахлыстовые","Зимние удочки","Морские","Лески","Катушки","Крючки","Балансиры","Зимние блёсны","Ледобуры","Эхолот"};
-    static readonly string[] series={"Стриж","Верба","Поток","Перо","Иней","Шторм","Нить","Вихрь","Коготь","Глайдер","Искра","Север"};
-    static readonly string[] models={"Старт","Ручей","Волна","Тайга","Скала","Тайфун","Каскад","Полюс","Атлант","Титан"};
-    static readonly string[] lines={"Моно 0,14","Моно 0,18","Моно 0,22","Флюр 0,26","Флюр 0,32","Плетёнка 0,16","Плетёнка 0,20","Шнур 0,24","Шнур 0,31","Шнур 0,42"};
-    static readonly string[] lures={"Плотвичка","Уголёк","Креветка","Окунёк","Лимон","Пескарь","Корюшка","Малёк","Уклейка","Килька"};
     static readonly int[] rodSlot={1,2,0,0,3,1,4,4,4,5,5,4};
     static readonly double[] strengthScale={1.12,.84,1.21,.88,1,1.65,1,1,1.04};
     static readonly double[] ratings={1.8,2.7,3.8,5.1,7.2,9.5,12,16,22,32};
@@ -19,10 +16,10 @@ partial class Game {
     static readonly int[] questPay={55,65,90,75,90,80};
     int RodSlot{get{return rodSlot[method];}}
     int RodTier{get{return equipped[RodSlot];}}
-    double ReelBoost{get{return equipped[7]*.058;}}
-    double HookGrace{get{return equipped[8]*.093;}}
+    double ReelBoost{get{return GearTier(7,equipped[7])*.058;}}
+    double HookGrace{get{return GearTier(8,equipped[8])*.093;}}
     int QuestPay{get{return questPay[quest%6]+Math.Min(45,5*(quest/6));}}
-    double Rating(int slot,int level){return ratings[level]*strengthScale[slot];}
+    double Rating(int slot,int level){return ratings[GearTier(slot,level)]*strengthScale[slot]*ModelFactor(slot,level);}
     int Weakest(int rod){
         int weak=rod;
         foreach(int slot in new[]{6,8})if(Rating(slot,equipped[slot])<Rating(weak,equipped[weak]))weak=slot;
@@ -37,24 +34,36 @@ partial class Game {
         int slot=Weakest(RodSlot);
         return (slot==6?"Леска оборвалась":slot==8?"Крючок разогнулся":"Удилище перегружено")+". Ослабьте фрикцион или усильте комплект.";
     }
-    int LureWeight(int slot,int i){return (slot==9?new[]{14,8,11,16,9,20,13,23,17,26}:new[]{9,5,8,12,6,16,10,19,14,22})[i];}
-    double LureSweep(int slot,int i){
-        return (slot==9?new[]{1,.72,1.14,.88,1.22,1.08,.76,1.32,1.41,.94}:new[]{1,1.3,.85,.66,1.46,1.14,.72,1.32,1.62,.92})[i];
+    static readonly int[][] lureWeights={
+        new[]{14,8,11,16,9,20,13,23,17,26,6,12,10,15,19,21,24,28},
+        new[]{9,5,8,12,6,16,10,19,14,22,4,7,8,11,13,17,21,24}
+    };
+    static readonly double[][] lureWidth={
+        new[]{1,.72,1.14,.88,1.22,1.08,.76,1.32,1.41,.94,.64,1.31,1.42,.97,1.25,1.52,1.48,1.55},
+        new[]{1,1.3,.85,.66,1.46,1.14,.72,1.32,1.62,.92,.78,1.16,.83,1.36,.98,1.25,1.59,1.06}
+    };
+    int LureWeight(int slot,int i){return lureWeights[slot-9][i];}
+    double LureSweep(int slot,int i){return lureWidth[slot-9][i];}
+    string ItemName(int slot,int i){return catalogNames[slot][i];}
+    int Cost(int slot,int i){
+        if(slot==12)return 70;
+        if(slot==LineSlot&&i==0)return 20; // starter gear includes the first pack only
+        int tier=GearTier(slot,i);
+        double value=prices[tier]*factors[slot];
+        if(i>=10)value=Math.Max(20,value*ModelFactor(slot,i)+5+(i%4)*5);
+        return 5*(int)Math.Round(value/5);
     }
-    string ItemName(int slot,int i){
-        if(slot==12)return "Практик 8";
-        if(slot==6)return lines[i];
-        if(slot==7)return "Вихрь "+(1000+i*500);
-        return series[slot]+" "+(slot==9||slot==10?lures[i]:models[i]);
+    bool Owns(int slot,int i){
+        return i>=0&&i<ShopLimit(slot)&&(slot==12?upgrades[4]>0:(owned[slot]&(1<<i))!=0);
     }
-    int Cost(int slot,int i){return slot==12?70:5*(int)Math.Round(factors[slot]*prices[i]/5);}
-    bool Owns(int slot,int i){return slot==12?upgrades[4]>0:(owned[slot]&(1<<i))!=0;}
+    static string SpecDecimal(double n){return n.ToString("0.00",CultureInfo.GetCultureInfo("ru-RU"));}
     string Stat(int slot,int i){
         if(slot==12)return "Зум и чувствительность";
-        if(slot==7)return N(maxBrake[i])+" кгс   /   +"+(int)Math.Round(i*5.8)+"%";
-        if(slot==8)return N(Rating(slot,i))+" кг   /   +"+(i*.093).ToString("0.00")+" с";
-        if(slot==9||slot==10)return LureWeight(slot,i)+" г    /    ход ×"+LureSweep(slot,i).ToString("0.00");
-        if(slot==11)return "+"+(i*10)+"% бурения";
+        if(slot==LineSlot)return N(Rating(slot,i))+" кг  /  "+SpecDecimal(LineDiameterUm(i)/1000d)+" мм";
+        if(slot==7)return N(ReelBrake(i))+" кгс   /   +"+(int)Math.Round(GearTier(slot,i)*5.8)+"%";
+        if(slot==8)return N(Rating(slot,i))+" кг   /   +"+SpecDecimal(GearTier(slot,i)*.093)+" с";
+        if(slot==9||slot==10)return LureWeight(slot,i)+" г    /    ход ×"+SpecDecimal(LureSweep(slot,i));
+        if(slot==11)return "+"+(GearTier(slot,i)*10)+"% бурения";
         return N(Rating(slot,i))+" кг";
     }
     void MigrateGear(){
@@ -68,7 +77,7 @@ partial class Game {
         if(a.Length==332){MigrateGear();return;}
         for(int k=0;k<GearKinds;k++){
             int mask=a[332+k],level=a[332+GearKinds+k];
-            if(mask>1023||(mask&1)==0||level>9||(mask&(1<<level))==0)throw new InvalidDataException();
+            if(mask<0||mask>=(1<<ShopLimit(k))||(mask&1)==0||level<0||level>=ShopLimit(k)||(mask&(1<<level))==0)throw new InvalidDataException();
             owned[k]=mask;equipped[k]=level;
         }
     }

@@ -142,6 +142,7 @@ partial class Game{
             DisplayTests(report);
             TrophyTests(report);
             using(var commerce=new Game(true))commerce.CommerceTests(report);
+            using(var angler=new Game(true))angler.AnglerProfileTests(report);
             report.AppendLine("PASS");
         }catch(Exception e){report.AppendLine(e.ToString());Environment.ExitCode=1;}
         File.WriteAllText("tests/report.txt",report.ToString());
