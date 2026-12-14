@@ -46,6 +46,7 @@ partial class Game {
     }
     void Home(){
         Btn(25,22,152,45,"Журнал",()=>PanelMode(1),false,18,"\uE736");
+        Btn(246,22,155,45,"I   Рюкзак",()=>PanelMode(5),false,18);
         Btn(188,22,47,45,"",()=>PanelMode(2),false,18,"\uE897");
         ToolsRow();
         Tile(497,189,286,33,Ink,218);Txt("Р Ы Б А Л К А   •   4   С Е З О Н А",640,204,15,Light,true);
@@ -80,18 +81,18 @@ partial class Game {
         if(!CloseIce)Btn(736,20,82,48,"G",()=>bathymetry=!bathymetry,bathymetry,17,"\uE707");
         if(!CloseIce){Tile(736,74,82,25,Ink,222);Txt("Глубины",777,86,14,Ice,true);}
         Card(22,115,262,213);
-        Txt("СНАСТЬ",40,136,14,Aqua);
+        Btn(35,119,150,28,"I   Рюкзак",()=>PanelMode(5),false,15);
         Txt("Q / E",224,136,14,Ice);
         Btn(35,152,37,39,"",()=>CycleGear(-1),false,16,"\uE76B");
         Btn(234,152,37,39,"",()=>CycleGear(1),false,16,"\uE76C");
         Txt(gear[method],153,169,19,Light,true,1,158);
-        Btn(35,203,236,40,(MetalIce?lures[LureGrade]+"   "+LureMass+" г":foods[bait])+(FoodOptions.Length>1?"    •    Tab":""),()=>{if(MetalIce){PanelMode(3);ShopSelect(Balance?9:10);}else CycleFood();},false,17,"\uE8AB");
+        Btn(35,203,236,40,(MetalIce?lures[LureGrade]+"   "+LureMass+" г":foods[bait])+(FoodOptions.Length>1?"    •    Tab":""),()=>{if(MetalIce)OpenBagFor(Balance?9:10);else CycleFood();},false,17,"\uE8AB");
         if(CanDepth){
             Btn(35,255,37,39,"−",()=>ChangeDepth(Winter&&FishingNow?1:-1));Btn(234,255,37,39,"+",()=>ChangeDepth(Winter&&FishingNow?-1:1));
             Txt(Winter&&depth>=11.9?"Авто • дно":"Спуск  "+depth.ToString("0.##")+" м",153,274,17,Light,true);
         }else Txt(method==4?"По поверхности":method==2?"Проводка":method==8?"Живец у дна":"У дна",153,274,17,Ice,true);
-        Txt(series[RodSlot]+" "+models[RodTier]+"   •   "+N(RigRating(RodSlot))+" кг    [B]",153,310,15,Aqua,true,1,242);
-        Hit(25,295,250,30,()=>{PanelMode(3);ShopSelect(RodSlot);});
+        Txt(series[RodSlot]+" "+models[RodTier]+"   •   "+N(RigRating(RodSlot))+" кг    [I]",153,310,15,Aqua,true,1,242);
+        Hit(25,295,250,30,()=>OpenBagFor(RodSlot));
         if(state==Play.Ready&&!Winter&&method!=9)Btn(22,340,262,42,lowCast?"C   Низкий заброс":"C   Высокий заброс",()=>lowCast=!lowCast,false,16);
         if(Winter&&state!=Play.Result&&(!CloseIce||TrapCount>0)){
             int top=FishingNow?135:89,leftX=FishingNow?300:906;
@@ -150,7 +151,7 @@ partial class Game {
         Btn(x+209,y+37,40,40,"+",()=>AdjustDrag(1));
         Txt("ФРИКЦИОН   "+DragSetting(Reel),x+131,y+45,13,Ice,true);
         Txt(DragLabel(Reel),x+131,y+66,17,color,true);
-        Hit(x+21,y+3,220,32,()=>{PanelMode(3);ShopSelect(7);});
+        Hit(x+21,y+3,220,32,()=>OpenBagFor(7));
     }
     void FightPanel(){
         bool slip=spoolSpeed>.06;
@@ -334,7 +335,7 @@ partial class Game {
         Box(99,460,1082,2,0x31536b);
         string[] keysText={"Q / E   Снасть     •     Tab   Приманка     •     Колесо / ↑ ↓   Спуск     •     F   Прикорм     •     A / D   Фрикцион",
         "R   Смотать     •     T   Пропустить 3 часа и снять жерлицы     •     P   Пауза     •     F11   Полный экран",
-        "J   Журнал     •     B   Магазин и задания     •     M   Звук     •     H   Помощь     •     Esc   Назад"};
+        "I   Рюкзак     •     1–3   Комплекты     •     B   Магазин     •     J   Журнал     •     M   Звук     •     H   Помощь     •     Esc   Назад"};
         for(int i=0;i<3;i++)Txt(keysText[i],102,498+i*40,18,Aqua,false,1,1074);
         Txt(SeasonTip,640,628,19,Gold,true);
     }

@@ -141,6 +141,7 @@ partial class Game{
             CombatTests(report);
             DisplayTests(report);
             TrophyTests(report);
+            using(var commerce=new Game(true))commerce.CommerceTests(report);
             report.AppendLine("PASS");
         }catch(Exception e){report.AppendLine(e.ToString());Environment.ExitCode=1;}
         File.WriteAllText("tests/report.txt",report.ToString());

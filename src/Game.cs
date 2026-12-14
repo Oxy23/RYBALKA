@@ -80,6 +80,7 @@ partial class Game : Form {
                     }
                 }
             }
+            WriteKits();
         }catch(Exception ex){if(test)throw new IOException("save failed",ex);Tell("Не удалось записать прогресс");}
     }
     void LoadProfile(){
@@ -88,7 +89,7 @@ partial class Game : Form {
             int[] a=File.ReadAllText(savePath).Trim().Split(' ').Select(int.Parse).ToArray();
             if((a.Length!=332&&a.Length!=332+GearKinds*2)||a[6]>9||a.Any(x=>x<0)||a[4]>3||a.Skip(7).Take(5).Any(x=>x>3))throw new Exception();
             coins=a[0];xp=a[1];quest=a[2];progress=a[3];season=a[4];muted=a[5]==1;
-            place=a[6];Array.Copy(a,7,upgrades,0,5);Array.Copy(a,12,counts,0,160);Array.Copy(a,172,best,0,160); total=counts.Sum();RestoreGear(a);
+            place=a[6];Array.Copy(a,7,upgrades,0,5);Array.Copy(a,12,counts,0,160);Array.Copy(a,172,best,0,160); total=counts.Sum();RestoreGear(a);ReadKits();
         }catch{Tell("Запись повреждена. Начата новая игра.");}
     }
     SoundPlayer[] sounds=new SoundPlayer[7];
@@ -125,6 +126,7 @@ partial class Game : Form {
             FormClosing+=(s,e)=>WriteDials();
         }
         Catalog();Market();Art();Audio();SelectWater(place);
+        if(BagAvailable(preferredMethod))SetGear(preferredMethod);
         MouseMove+=(s,e)=>MovePoint(e);
         MouseDown+=(s,e)=>{MovePoint(e);if(e.Button==MouseButtons.Right)Twitch();else if(e.Button==MouseButtons.Left)ClickGame();};
         MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Left)Release();};
@@ -147,6 +149,12 @@ partial class Game : Form {
         if(k==Keys.Escape){Back();return;}
         if(paused){if(k==Keys.Space||k==Keys.P)paused=false;return;}
         if(k==Keys.M){ToggleSound();return;}
+        if(k==Keys.I){PanelMode(overlay==5?0:5);return;}
+        if(overlay==5&&k==Keys.Enter){BagTake();return;}
+        if(k>=Keys.D1&&k<=Keys.D3){
+            if(overlay==5){BagPin(k-Keys.D1);return;}
+            if(overlay==0&&!menu){BagQuick(k-Keys.D1);return;}
+        }
         if(k==Keys.J||k==Keys.H||k==Keys.B){int mode=k==Keys.J?1:k==Keys.H?2:3;PanelMode(overlay==mode?0:mode);return;}
         if(overlay!=0)return;
         if(menu){
@@ -172,13 +180,20 @@ partial class Game : Form {
         if(state==Play.Result){if(k==Keys.Enter)Claim(false);if(k==Keys.L)Claim(true);}
     }
     void ToggleSound(){muted=!muted;Sound(0);Save();}
-    void PanelMode(int n){cachedPanel=0;overlay=n;held=false;if(n==3){ShopSelect(menu?0:IceJig&&upgrades[4]==0?12:RodSlot);}
-        if(n==1){bookPage=0;BookChange(0);}}
+    bool returnToBag;
+    void PanelMode(int n){
+        bool resume=n==5&&overlay==3&&returnToBag;
+        returnToBag=n==3&&overlay==5;
+        cachedPanel=0;overlay=n;held=false;
+        if(n==3)ShopSelect(menu?0:IceJig&&upgrades[4]==0?12:RodSlot);
+        if(n==5&&!resume)BagStart();
+        if(n==1){bookPage=0;BookChange(0);}
+    }
     protected override bool IsInputKey(Keys keyData){return keyData==Keys.Tab||base.IsInputKey(keyData);}
     void Back(){
         held=false;
         if(paused)paused=false;
-        else if(overlay!=0)overlay=0;
+        else if(overlay!=0)PanelMode(0);
         else if(!menu){if(state==Play.Ready)paused=true;else ResetRod();}
     }
 }

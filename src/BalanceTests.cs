@@ -36,12 +36,12 @@ partial class Game{
             ShopSelect(slot);
             int balance=coins;
             item=3;Buy();
-            Check(equipped[slot]==3&&coins==balance-Cost(slot,3),"buy "+slot);
+            Check(Owns(slot,3)&&equipped[slot]==0&&coins==balance-Cost(slot,3),"buy into backpack "+slot);
             item=0;Buy();item=3;Buy();
-            Check(equipped[slot]==3&&coins==balance-Cost(slot,3),"swap "+slot);
+            Check(equipped[slot]==0&&coins==balance-Cost(slot,3),"duplicate purchase "+slot);
             for(int j=1;j<10;j++)Check(Cost(slot,j)>Cost(slot,j-1),"price curve");
         }
-        LoadProfile();Check(slots.All(i=>equipped[i]==3),"persist items");
+        LoadProfile();Check(slots.All(i=>Owns(i,3)&&equipped[i]==0),"persist ownership separate from gear");
         ShopSelect(0);item=9;Shot("rod-shop");
         ShopSelect(9);item=7;Shot("lure-shop");
         coins=0;Buy();Check(!Owns(9,7)&&coins==0,"overspend");

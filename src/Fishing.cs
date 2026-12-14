@@ -39,7 +39,7 @@ partial class Game {
         menu=false;overlay=0;paused=false;note="";notice=0;feedCount=5;feedLife=0;
         hour=new[]{10.0,6.0,8.0,11.0}[season];weather=Winter?2:0;wind=1.4;
         feetX=640;feetY=570;holes.Clear();NewSpot();ax=season==0?615:spotX;ay=season==0?536:spotY;
-        SetGear(Sea?9:new[]{0,0,2,6}[season]);state=Play.Ready;held=false;elapsed=0;Save();
+        SetGear(BagAvailable(preferredMethod)?preferredMethod:Sea?9:new[]{0,0,2,6}[season]);state=Play.Ready;held=false;elapsed=0;Save();
     }
     void NewSpot(){spotX=480+rand.Next(536);spotY=389+rand.Next(139);spotTime=20+rand.Next(15);}
     void PassTime(){
@@ -49,7 +49,7 @@ partial class Game {
         foreach(var h in holes)h.flag=-1;
         Tell((Hot?"Жара. Ищите рыбу на глубине":Night?"Ночь. Активны сом, налим и судак":Dawn?"Сумерки. Рыба идёт к берегу":WeatherName+"  •  "+TimeString)+(Winter?"  •  Жерлицы сняты":""));
     }
-    void SetGear(int m){method=m;bait=FoodId(FoodOptions[0]);depth=m==5?2.5:m==6||m==7||m==11?12:1.5;}
+    void SetGear(int m){method=m;bait=FoodId(FoodOptions[0]);ApplySavedKit(m);depth=m==5?2.5:m==6||m==7||m==11?12:1.5;}
     void CycleGear(int direction){
         if(state!=Play.Ready||menu)return;
         int pos=Options.IndexOf((char)('0'+method));
