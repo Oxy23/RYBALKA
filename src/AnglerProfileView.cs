@@ -27,6 +27,7 @@ partial class Game {
         Txt("До уровня "+(level+1)+"   •   "+AnglerNumber(next-xp)+" XP",1025,178,17,Aqua,true,1,255);
         Bar(273,204,880,(xp-start)/(double)(next-start),Aqua,14);
         Txt(AnglerNumber(xp-start)+" / "+AnglerNumber(next-start)+" XP на этом уровне",273,235,14,Ice);
+        Txt(NextWaterHint(),797,235,14,Aqua,false,1,365);
 
         ProfileMetric(96,"РЫБ ПОЙМАНО",AnglerNumber(total),Aqua);
         ProfileMetric(370,"ВИДОВ В УЛОВЕ",counts.Count(n=>n>0)+" / "+CountFish,Ice);

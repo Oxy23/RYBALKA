@@ -81,7 +81,7 @@ partial class Game {
                 Txt(slot==12?"Есть":id==wound?"Намотана":"В наборе",x+43,y+16,12,BagRefActive,true);
             }
             Txt(BagName(slot,id),x+85,y+96,16,BagRefLight,true,1,158);
-            Txt(slot==BagFood?"В стартовом запасе":Stat(slot,id),x+85,y+116,13,BagRefLabel,true,1,160);
+            Txt(slot==BagFood?BaitDetail(id):Stat(slot,id),x+85,y+116,13,BagRefLabel,true,1,160);
             if(slot==6)Txt(LineStock(id)+" м в запасе",x+85,y+132,12,LineStock(id)>0?BagRefActive:BagMuted,true,1,159);
             else if(slot<6){
                 int code=GearTier(slot,id);
@@ -130,7 +130,7 @@ partial class Game {
         if(id>=0){
             Txt(BagName(slot,id),861,166,19,BagRefLight,false,1,304);
             TacklePortrait(slot,id,864,177,294,68);
-            string stat=slot==BagFood?"Из стартового запаса":Stat(slot,id);
+            string stat=slot==BagFood?BaitDetail(id):Stat(slot,id);
             Txt(stat,1010,255,14,BagRefActive,true,1,313);
             if(slot==6){
                 int family=rodSlot[bagMethod],model=bagDraft[family];
@@ -196,6 +196,7 @@ partial class Game {
     void TacklePortrait(int slot,int id,int x,int y,int w,int h){
         if(slot<6){RodPortrait(slot,id,x,y,w,h);return;}
         if(slot==LineSlot){LinePortrait(id,x,y,w,h);return;}
+        if(slot==BagFood){BaitPortrait(id,x,y,w,h);return;}
         GraphicsState saved=g.Save();
         try{
             g.SetClip(new Rectangle(x,y,w,h),CombineMode.Intersect);

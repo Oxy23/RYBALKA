@@ -21,8 +21,8 @@ partial class Game {
             Check(Rank(i,t-1)==CatchRank.Ordinary&&Rank(i,t)==CatchRank.Trophy&&
                   Rank(i,b-1)==CatchRank.Trophy&&Rank(i,b)==CatchRank.Blue,"gram thresholds "+i);
             Check(ValueOf(i,t)>=2*ValueOf(i,t-1)&&ValueOf(i,b)>=2*ValueOf(i,b-1),"price steps "+i);
-            Check(CatchWeight(i,.959999999)<t&&CatchWeight(i,.96)==t&&
-                  CatchWeight(i,.995999999)<b&&CatchWeight(i,.996)==b&&CatchWeight(i,.999999999)==cap,"distribution "+i);
+            Check(CatchWeight(i,OrdinaryRollEnd-1e-9)<t&&CatchWeight(i,OrdinaryRollEnd)==t&&
+                  CatchWeight(i,GoldRollEnd-1e-9)<b&&CatchWeight(i,GoldRollEnd)==b&&CatchWeight(i,.999999999)==cap,"distribution "+i);
         }
         Check(StrikeWindow(2,CatchRank.Blue)<StrikeWindow(2,CatchRank.Trophy)&&
               StrikeWindow(2,CatchRank.Trophy)<StrikeWindow(2,CatchRank.Ordinary),"strike time");
@@ -31,7 +31,7 @@ partial class Game {
             CatchRank rank=Rank(6,CatchWeight(6,(j+.5)/100000));
             if(rank==CatchRank.Blue)blue++;else if(rank==CatchRank.Trophy)gold++;
         }
-        Check(gold==3600&&blue==400,"rate");
+        Check(gold==2500&&blue==40,"rate");
         log.AppendLine("160 species: gram boundaries, price jumps, max weight, 100000 rolls "+gold+" gold / "+blue+" blue OK");
         season=2;SelectWater(0);StartTrip();SetGear(2);
         for(int s=0;s<9;s++){equipped[s]=9;owned[s]|=1<<9;}

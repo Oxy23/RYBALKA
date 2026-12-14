@@ -20,7 +20,7 @@ partial class Game {
     bool BagWinter(int m){return m==6||m==7||m==8||m==11;}
     string BagFoods(int m){
         // The float rod can also be used in salt water, with shrimp.
-        return Sea&&m==0?"A":foodOpts[m];
+        return BaitCatalogueOptions(m,Sea);
     }
     int[] BagSlots(int m){
         int r=rodSlot[m];
@@ -43,7 +43,7 @@ partial class Game {
     }
     string BagName(int slot,int id){return slot==BagFood?foods[id]:ItemName(slot,id);}
     bool BagValid(int m,int slot,int id){
-        if(slot==BagFood)return id>=0&&id<foods.Length&&BagFoods(m).IndexOf("0123456789AB"[id])>=0;
+        if(slot==BagFood)return id>=0&&id<foods.Length&&BagFoods(m).IndexOf(BaitSymbol(id))>=0;
         if(slot==12)return id==0&&Owns(12,0);
         return slot>=0&&slot<GearKinds&&id>=0&&id<ShopLimit(slot)&&Owns(slot,id);
     }
@@ -211,7 +211,7 @@ partial class Game {
                 for(int s=0;s<BagWidth;s++)if(!int.TryParse(cells[s+1],out a[s]))valid=false;
                 if(!valid)continue;
                 int f=a[BagFood];
-                if(f<0||f>=foods.Length||(foodOpts[m].IndexOf("0123456789AB"[f])<0&&!(m==0&&f==10)))continue;
+                if(f<0||f>=foods.Length||(BaitCatalogueOptions(m,false).IndexOf(BaitSymbol(f))<0&&BaitCatalogueOptions(m,true).IndexOf(BaitSymbol(f))<0))continue;
                 if(BagSlots(m).Any(s=>s<GearKinds&&!BagValid(m,s,a[s])))continue;
                 if(i<savedKits.Length){if(i==m)savedKits[i]=a;}
                 else {int pos=i-savedKits.Length;quickMethod[pos]=m;quickKits[pos]=a;}

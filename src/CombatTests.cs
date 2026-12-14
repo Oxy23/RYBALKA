@@ -81,10 +81,14 @@ partial class Game {
         VisitTrap(holes[4]);Check(TrapCount==4&&holes[4].flag<0,"remove trap");
         feetX=ax=holes[5].x;feetY=ay=holes[5].y;Press();Release();
         Check(Trap(5)==holes[5],"number reuse");
-        foreach(Hole h in holes)if(h.flag>=0)h.flag=h.number*5;
+        foreach(Hole h in holes)if(h.flag>0){
+            h.trapAge=TrapMinSoak+25;h.trapSettle=TrapMinSoak;
+            h.trapPressure=0;h.trapThreshold=h.number==1?.001:5+h.number;
+        }
+        trapCalm=0;
         SetGear(7);ax=feetX=holes[4].x;ay=feetY=holes[4].y;Press();Release();
         for(int i=0;i<180;i++)Step(.04);
-        Check(Trap(1).flag==0&&Trap(2).flag>0&&Trap(2).flag<3,"traps in background");
+        Check(Trap(1).flag==0&&Trap(2).flag==1&&Trap(2).trapAge>TrapMinSoak+25,"traps in background");
         ResetRod();notice=0;Shot("five-traps");
         Hole first=Trap(1);int target=first.target;mx=(int)first.x+14;my=(int)first.y-64;ClickGame();
         Check(state==Play.Walk&&px==first.x&&py==first.y,"flag click");
@@ -92,7 +96,8 @@ partial class Game {
         Shot("trap-ready");mx=1064;my=117;ClickGame();Release();
         Check(state==Play.Fight&&species==target&&method==8&&TrapCount==4,"collect by number");
         Step(.25);Shot("trap-fight");ResetRod();
-        for(int i=0;i<800;i++)Step(.04);
+        foreach(Hole h in holes)if(h.flag>0){h.trapThreshold=h.trapPressure+.001;h.trapSettle=0;}
+        for(int i=0;i<2800&&holes.Any(h=>h.flag>0);i++)Step(.04);
         Check(holes.Count(h=>h.flag==0)==4,"all flags up");PassTime();Check(TrapCount==0,"clear traps");
         log.AppendLine("5 independent tip-ups / sixth refused / number reuse / background / flag click / collect / time skip OK");
     }

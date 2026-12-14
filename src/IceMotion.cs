@@ -36,6 +36,7 @@ partial class Game {
         double dy=(handLift-tipY)/n,dx=(sidePull-tipX)/n;
         for(int i=0;i<n&&state==Play.Wait;i++){
             double h=dt/n;
+            wetAge+=h;
             tipY+=dy;tipX+=dx;
             double ySpeed=dy/h,xSpeed=dx/h;
             if(kickAge<.42){
@@ -103,13 +104,15 @@ partial class Game {
     void ReactToMetal(double dt,double speed){
         echoAge+=dt;
         if(echoStage==0){
-            double attraction=.018+Math.Min(1.7,signal*1.5)/(1+agitation*1.6);
-            interest+=dt*attraction*Clamp(Rate(px,py,bait,lureDepth),.55,1.8);
-            if(interest>=threshold){
-                species=Choose(px,py,bait,lureDepth,false);
+            double attraction=.022+Math.Min(1.45,signal*1.37)/(1+agitation*1.9);
+            if(Encounter(dt,attraction,.106)){
+                int target=Choose(px,py,bait,lureDepth,false);
+                if(target<0){DelayBiteWatch(5,5);return;}
+                species=target;
                 visits++;echoStage=1;echoAge=fright=closeTime=0;
                 fishDepth=baseDepth-.03;fishAcross=0;
-                drift=.39+rand.NextDouble()*.24;temper=rand.NextDouble();decide=.63+rand.NextDouble()*.84;
+                drift=.39+rand.NextDouble()*.24;temper=rand.NextDouble();
+                decide=Balance?.53+rand.NextDouble()*.67:.63+rand.NextDouble()*.84;
             }
             return;
         }
@@ -117,7 +120,7 @@ partial class Game {
             fishDepth=Math.Min(baseDepth,fishDepth+dt*.54);
             fishAcross*=Math.Exp(-dt*2);
             if(echoAge>3||fishDepth>=baseDepth){
-                echoStage=0;fishDepth=-1;interest=0;echoAge=0;threshold=1.6+rand.NextDouble()*1.7;
+                echoStage=0;fishDepth=-1;echoAge=0;DelayBiteWatch(9.5,7.5);
             }
             return;
         }
@@ -133,10 +136,10 @@ partial class Game {
         if(gap<.28&&echoStage==1){echoStage=2;echoAge=0;}
         bool goodPause=rest>(cautious?.37:.16)&&rest<4.6;
         bool flutter=!Balance&&vSpeed>.14&&vSpeed<1.05;
-        bool attack=gap<(pike?.38:.255)&&speed<(pike?1.38:flutter?.98:.53);
+        bool attack=gap<(pike?.38:Balance?.29:.255)&&speed<(pike?1.38:flutter?.98:Balance?.64:.53);
         if(attack){
             closeTime+=dt*(goodPause?1.36:flutter?1.05:pike?.96:.63);
-        }else closeTime=Math.Max(0,closeTime-dt*.55);
+        }else closeTime=Math.Max(0,closeTime-dt*(Balance&&gap<.60?.43:.55));
         double chance=Clamp(.51+(goodPause?.18:0)+(flutter?.11:0)+(GearTier(Balance?9:10,LureGrade)*.009)-fright*.51-Math.Max(0,rest-5)*.09,.06,.86);
         if(fright>.91||echoAge>7.5||closeTime>decide){
             if(attack&&fright<=.91&&closeTime>decide&&temper<chance){

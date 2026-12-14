@@ -10,15 +10,17 @@ partial class Game {
     static readonly int[] rodSlot={1,2,0,0,3,1,4,4,4,5,5,4};
     static readonly double[] strengthScale={1.12,.84,1.21,.88,1,1.65,1,1,1.04};
     static readonly double[] ratings={1.8,2.7,3.8,5.1,7.2,9.5,12,16,22,32};
-    static readonly int[] prices={0,65,125,225,370,575,860,1270,1840,2600};
+    // Keep the first meaningful upgrade within reach of the starter purse.
+    // Higher grades are bought as long-term, component-by-component goals.
+    static readonly int[] prices={0,80,170,345,630,1040,1650,2570,3850,5850};
     static readonly double[] factors={1,.8,1.05,.94,.85,1.25,.55,.88,.4,.52,.45,.65};
     static readonly int[] tierColor={0x8eabb7,0x68bb9d,0x66e8c1,0x62baff,0x858afe,0xcd86fb,0xff9454,0xff7071,0xffcd62,0xffef99};
-    static readonly int[] questPay={55,65,90,75,90,80};
+    static readonly int[] questPay={30,35,50,45,65,55};
     int RodSlot{get{return rodSlot[method];}}
     int RodTier{get{return equipped[RodSlot];}}
     double ReelBoost{get{return GearTier(7,equipped[7])*.058;}}
     double HookGrace{get{return GearTier(8,equipped[8])*.093;}}
-    int QuestPay{get{return questPay[quest%6]+Math.Min(45,5*(quest/6));}}
+    int QuestPay{get{return questPay[quest%6]+Math.Min(15,3*(quest/6));}}
     double Rating(int slot,int level){return ratings[GearTier(slot,level)]*strengthScale[slot]*ModelFactor(slot,level);}
     int Weakest(int rod){
         int weak=rod;
@@ -89,7 +91,7 @@ partial class Game {
             hour=season==1?13:8;
             foreach(char type in Options){
                 method=type-'0';
-                foreach(char food in FoodOptions)foreach(int y in new[]{380,460,550}){
+                foreach(char food in BaitLegacyOptions(method,Sea))foreach(int y in new[]{380,460,550}){
                     int f=FoodId(food);
                     double bottom=LakeDepth(760,y),z=method==4?.1:method==0?Math.Min(1.5,bottom):bottom-.16;
                     double[] pool=local[place].Select(i=>Chance(i,760,y,f,z)).ToArray();
@@ -113,7 +115,12 @@ partial class Game {
         double kg=weight*.001;
         double size=Clamp((kg-low[i])/(high[i]-low[i]),0,1);
         double combat=1+Math.Min(.8,Math.Sqrt(kg)*.12)+(Predator(i)?.13:0);
-        int basePrice=Math.Max(5,(int)Math.Round((8+13*Math.Sqrt(kg)+1.55*kg)*scarcity[i]*combat*(1+.35*size)));
+        // Common small fish still sell, but easy shore farming scales much
+        // less than targeting larger specimens. Rarity and weight both
+        // matter, while medals retain their separate premium.
+        double demand=.46+.33*kg/(kg+1.1);
+        double rarityValue=Math.Pow(scarcity[i],.88);
+        int basePrice=Math.Max(3,(int)Math.Round((8+13*Math.Sqrt(kg)+1.55*kg)*rarityValue*combat*(1+.35*size)*demand));
         return basePrice*Premium(Rank(i,weight));
     }
 }

@@ -52,9 +52,9 @@ partial class Game {
         ToolsRow();
         Tile(497,189,286,33,Ink,218);Txt("Р Ы Б А Л К А   •   4   С Е З О Н А",640,204,15,Light,true);
         int y=385;
-        Btn(418,y,49,49,"",()=>SelectWater((place+9)%10),false,18,"\uE76B");
+        Btn(418,y,49,49,"",()=>CycleOpenWater(-1),false,18,"\uE76B");
         Btn(479,y,322,49,places[place],()=>PanelMode(4),false,22,"\uE707");
-        Btn(813,y,49,49,"",()=>SelectWater((place+1)%10),false,18,"\uE76C");
+        Btn(813,y,49,49,"",()=>CycleOpenWater(1),false,18,"\uE76C");
         for(int j=0;j<4;j++){
             int i=j,x=220+213*j;bool on=i==season;
             if(!on&&Over(x,455,201,97))Outline(x,455,201,97,Light);
@@ -62,8 +62,8 @@ partial class Game {
             if(on){Tile(x+157,465,33,30,Gold);IconAt("\uE73E",x+174,480,19,Ink);}
             Hit(x,455,201,97,()=>season=i);
         }
-        Txt(SeasonTip,640,580,19,Light,true,1,1120);
-        Btn(475,610,330,68,"НА РЫБАЛКУ",StartTrip,true,25,"\uE768");
+        Txt(notice>0?note:SeasonTip,640,580,19,notice>0?Gold:Light,true,1,1120);
+        Btn(475,610,330,68,"НА РЫБАЛКУ",TryStartTrip,true,25,"\uE768");
         Btn(895,621,212,48,"Все водоёмы",()=>PanelMode(4),false,18,"\uE909");
         Btn(173,621,212,48,"Магазин",()=>PanelMode(3),false,18,"\uE90F");
     }
@@ -88,7 +88,7 @@ partial class Game {
         Btn(35,152,37,39,"",()=>CycleGear(-1),false,16,"\uE76B");
         Btn(234,152,37,39,"",()=>CycleGear(1),false,16,"\uE76C");
         Txt(gear[method],153,169,19,Light,true,1,158);
-        Btn(35,203,236,40,(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":foods[bait])+(FoodOptions.Length>1?"    •    Tab":""),()=>{if(MetalIce)OpenBagFor(Balance?9:10);else CycleFood();},false,17,"\uE8AB");
+        Btn(35,203,236,40,(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":BaitLabelWithWeight(bait)),()=>{if(MetalIce)OpenBagFor(Balance?9:10);else OpenBagFor(BagFood);},false,17,"\uE8AB");
         if(CanDepth){
             Btn(35,255,37,39,"−",()=>ChangeDepth(Winter&&FishingNow?1:-1));Btn(234,255,37,39,"+",()=>ChangeDepth(Winter&&FishingNow?-1:1));
             Txt(Winter&&depth>=11.9?"Авто • дно":"Спуск  "+depth.ToString("0.##")+" м",153,274,17,Light,true);
@@ -162,7 +162,7 @@ partial class Game {
         Txt(lineForce.ToString("0.00")+" / "+N(rigLimit)+" кгс",295,624,17,warn,true);
         Bar(46,642,332,tension,warn,17);
         if(DragLimit(Reel)<rigLimit)Box(46+(int)(328*DragLimit(Reel)/rigLimit),638,3,25,Light);
-        Txt("ЛКМ   Подмотка    •    Мышь   Удилище",46,678,15,Ice);
+        Txt(rodJolt>.35?"Не дёргай удилище: скачок нагрузки":"Подматывай на паузах   •   Удилище плавно",46,678,15,rodJolt>.35?Gold:Ice,false,1,349);
         Box(403,617,2,65,Blue);
         Txt("Силы рыбы",431,626,15,Ice);Bar(547,620,181,stamina,Gold,15);
         Txt(Winter?"До лунки":"До берега",431,658,15,Ice);
@@ -197,7 +197,7 @@ partial class Game {
             case Play.Bite:
             case Play.Wait:
                 if(IceJig){a=gear[method]+"   •   "+(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":foods[bait]);b="Дно   "+N(baseDepth)+" м    •    "+BottomName(HabitatAt(px,py,baseDepth))+"    •    Спуск   "+N(depth)+" м";break;}
-                a=gear[method]+"   •   "+foods[bait];b="Дно   "+N(LakeDepth(px,py))+" м    •    "+BottomName(HabitatAt(px,py,LakeDepth(px,py)))+"    •    "+(method==4?"Слабина "+(int)(slack*100)+"%":"Остаток лески "+(int)(lineLeft*100)+"%");break;
+                a=gear[method]+"   •   "+BaitLabelWithWeight(bait);b="Дно   "+N(LakeDepth(px,py))+" м    •    "+BottomName(HabitatAt(px,py,LakeDepth(px,py)))+"    •    "+(method==4?"Слабина "+(int)(slack*100)+"%":"Остаток лески "+(int)(lineLeft*100)+"%");break;
 
         }
         Txt(a,47,630,24,Light,false,1,meter>=0?515:750);
@@ -240,7 +240,7 @@ partial class Game {
         }
         Txt((perfect?"Точная подсечка    •    ":"")+"Опыт  +"+fishXP,640,prize?500:486,17,Aqua,true);
         Btn(391,527,236,72,"Продать   +"+price,()=>Claim(false),true,20);
-        Btn(649,527,240,72,"Отпустить   ×2 опыт",()=>Claim(true),false,18);
+        Btn(649,527,240,72,"Отпустить   +"+ReleaseExperience(fishXP)+" XP",()=>Claim(true),false,18);
     }
     void DialogBackdrop(){
         Card(65,49,1150,622,Panel,0x6991a5,255);
@@ -272,14 +272,21 @@ partial class Game {
         Txt(seasons[season]+"   /   10 мест",1046,94,18,Gold,true);
         for(int j=0;j<10;j++){
             int i=j,x=97+219*(j%5),y=158+j/5*224;
-            if(place!=i&&Over(x,y,208,206))Outline(x,y,208,206,Light);
-            Txt(places[i],x+11,y+136,19,Light,false,1,184);
+            bool opened=WaterOpen(i);
+            if(!opened){
+                Box(x+3,y+3,202,199,0x0b1821,176);
+                Tile(x+33,y+63,142,36,Ink);
+                Txt("Уровень "+waterLevel[i],x+104,y+79,18,Gold,true);
+            }
+            if(place!=i&&Over(x,y,208,206))Outline(x,y,208,206,opened?Light:Gold);
+            Txt(places[i],x+11,y+136,19,opened?Light:Ice,false,1,184);
             Txt(waterTips[i],x+11,y+163,14,Ice,false,1,188);
-            Txt("Видов рыб   "+local[i].Length,x+11,y+186,14,Aqua);
-            Hit(x,y,208,206,()=>{SelectWater(i);overlay=0;});
+            Txt(opened?"Видов рыб   "+local[i].Length:"Закрыто до уровня "+waterLevel[i],x+11,y+186,14,opened?Aqua:Gold);
+            Hit(x,y,208,206,()=>{if(TrySelectWater(i))PanelMode(0);});
         }
-        Txt("Выберите пейзаж, затем сезон. Все места открыты с начала игры.",640,628,18,Ice,true);
+        Txt(notice>0?note:"Новые водоёмы открываются с уровнем. Сначала выберите место, затем сезон.",640,628,18,notice>0?Gold:Ice,true,1,1050);
     }
+
     int bookPage;
     bool allFish;
     int[] BookIds{get{return allFish?Enumerable.Range(0,CountFish).ToArray():local[place];}}
@@ -317,7 +324,7 @@ partial class Game {
         Txt(Rarity(n)+" рыба   •   "+ValueOf(n,(int)(low[n]*1000))+"–"+ValueOf(n,MaximumGrams(n))+" монет",999,326,15,Light,true,1,350);
         TrophyThresholds(n);
         Txt("ПРИМАНКИ",828,420,14,Aqua);
-        string[] food=diet[n].Select(c=>foods[FoodId(c)]).ToArray();
+        string[] food=Enumerable.Range(0,foods.Length).Where(i=>Eats(n,i)).GroupBy(BaitBase).Select(k=>foods[k.First()]).ToArray();
         for(int j=0;j<3;j++)Txt(string.Join(", ",food.Skip(j*3).Take(3)),828,439+j*21,16,Light,false,0,350);
         Txt("ВОДОЁМЫ",828,511,15,Aqua);
         for(int j=0;j<5;j++)Txt(string.Join(", ",waters[n].Skip(j*2).Take(2).Select(c=>places[c-'0'])),828,537+j*23,16,Light,false,0,350);

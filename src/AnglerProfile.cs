@@ -30,7 +30,7 @@ partial class Game {
 
     static long AnglerXPFor(int level){
         long n=Math.Max(0,level-1);
-        return 60*n*n+100*n;
+        return 100*n+40*n*(n-1);
     }
     int AnglerLevel{
         get{

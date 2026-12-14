@@ -9,15 +9,18 @@ partial class Game {
     int RankColor(CatchRank rank){return rank==CatchRank.Blue?TrophyBlue:rank==CatchRank.Trophy?Gold:Ice;}
     int Premium(CatchRank rank){return rank==CatchRank.Blue?4:rank==CatchRank.Trophy?2:1;}
     int MaximumGrams(int i){return (int)Math.Round(high[i]*1000);}
-    // The rank is always derived from integer grams, including historical records.
+    const double GoldTrophyChance=.025,BlueTrophyChance=.0004;
+    const double OrdinaryRollEnd=1-GoldTrophyChance-BlueTrophyChance,GoldRollEnd=1-BlueTrophyChance;
+    // A single roll determines rank. Loaded records still use the original
+    // integer-gram thresholds and don't change rank after the update.
     int CatchWeight(int i,double roll){
         int small=(int)(low[i]*1000);
-        if(roll<.96)return Math.Min(trophyAt[i]-1,small+(int)((trophyAt[i]-small)*Math.Pow(roll/.96,2.1)));
-        if(roll<.996)return Math.Min(blueAt[i]-1,trophyAt[i]+(int)((blueAt[i]-trophyAt[i])*Math.Pow((roll-.96)/.036,1.55)));
-        return Math.Min(MaximumGrams(i),blueAt[i]+(int)((MaximumGrams(i)-blueAt[i]+1)*Math.Pow((roll-.996)/.004,1.6)));
+        if(roll<OrdinaryRollEnd)return Math.Min(trophyAt[i]-1,small+(int)((trophyAt[i]-small)*Math.Pow(roll/OrdinaryRollEnd,2.1)));
+        if(roll<GoldRollEnd)return Math.Min(blueAt[i]-1,trophyAt[i]+(int)((blueAt[i]-trophyAt[i])*Math.Pow((roll-OrdinaryRollEnd)/GoldTrophyChance,1.55)));
+        return Math.Min(MaximumGrams(i),blueAt[i]+(int)((MaximumGrams(i)-blueAt[i]+1)*Math.Pow((roll-GoldRollEnd)/BlueTrophyChance,1.6)));
     }
     double StrikeWindow(double normal,CatchRank rank){
-        return normal*(rank==CatchRank.Blue?.70:rank==CatchRank.Trophy?.84:1)+HookGrace;
+        return normal*(rank==CatchRank.Blue?.61:rank==CatchRank.Trophy?.77:.92)+HookGrace;
     }
     void Cup(int x,int y,CatchRank rank){
         int color=RankColor(rank);

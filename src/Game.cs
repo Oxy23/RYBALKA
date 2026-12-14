@@ -31,9 +31,7 @@ partial class Game : Form {
         "В жару рыба уходит на глубину. На рассвете и в сумерках обловите отмели.",
         "Щука и окунь гоняют малька. Ищите всплески и ведите блесну с паузами.",
         "Пробурите лёд. Играйте мормышкой у дна или расставьте жерлицы."};
-    static readonly string[] foods={"Червь","Кукуруза","Опарыш","Тесто","Мушка","Живец","Виброхвост","Блесна","Балансир","Мотыль","Креветка","Пилькер"};
     static readonly string[] gear={"Поплавок","Фидер","Спиннинг","Джиг","Нахлыст","Живцовая","Мормышка","Балансир","Жерлица","Пилькер","Морская донка","Зимняя блесна"};
-    static readonly string[] foodOpts={"0123","0123","76","6","4","5","92","8","5","B","A5","7"};
     static readonly string[] tips={
         "Колесо меняет спуск. ЛКМ подтягивает оснастку.",
         "Кормушка ляжет на дно. Повторяйте заброс в одно место.",
@@ -88,6 +86,7 @@ partial class Game : Form {
             }
             WriteKits();
             WriteAnglerStats();
+            WriteWaterAccess();
         }catch(Exception ex){if(test)throw new IOException("save failed",ex);Tell("Не удалось записать прогресс");}
     }
     void LoadProfile(){
@@ -97,7 +96,7 @@ partial class Game : Form {
             int[] a=raw.Take(LineBaseFields).Select(int.Parse).ToArray();
             if((a.Length!=332&&a.Length!=LineBaseFields)||a[6]>9||a.Any(x=>x<0)||a[4]>3||a.Skip(7).Take(5).Any(x=>x>3))throw new Exception();
             coins=a[0];xp=a[1];quest=a[2];progress=a[3];season=a[4];muted=a[5]==1;
-            place=a[6];Array.Copy(a,7,upgrades,0,5);Array.Copy(a,12,counts,0,160);Array.Copy(a,172,best,0,160); total=counts.Sum();RestoreGear(a);ReadKits();ReadLineSupply(raw);ReadAnglerStats();
+            place=a[6];Array.Copy(a,7,upgrades,0,5);Array.Copy(a,12,counts,0,160);Array.Copy(a,172,best,0,160); total=counts.Sum();RestoreGear(a);ReadKits();ReadLineSupply(raw);ReadAnglerStats();ReadWaterAccess();
             legacyLineBackup=!test&&(raw.Length==332||raw.Length==LineBaseFields);
         }catch{Tell("Запись повреждена. Начата новая игра.");}
     }
@@ -183,7 +182,7 @@ partial class Game : Form {
         if(menu){
             if(k==Keys.Right||k==Keys.Left)season=(season+(k==Keys.Left?3:1))%4;
             if(k>=Keys.D1&&k<=Keys.D4)season=k-Keys.D1;
-            if(k==Keys.Enter||k==Keys.Space)StartTrip();
+            if(k==Keys.Enter||k==Keys.Space)TryStartTrip();
             return;
         }
         if(k==Keys.P&&state!=Play.Result){paused=true;held=false;return;}

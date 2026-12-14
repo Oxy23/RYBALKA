@@ -7,7 +7,7 @@ partial class Game{
         ResetRod();season=3;SelectWater(4);SetGear(m);equipped[Balance?9:10]=tier;
         px=760;py=408;mx=640;my=510;handX=mx;handY=my;
         BeginWait();threshold=999;
-        for(int i=0;i<8/dt;i++)Step(dt);
+        for(int i=0;i<19/dt;i++)Step(dt);
         double initial=lureDepth,horizontal=0,lift=0,peak=0,dim=1,logLift=0;
         for(double t=0;t<seconds*2*repetitions+3;t+=dt){
             double sweep=t<seconds*2*repetitions?1-Math.Abs((t/seconds)%2-1):0;
@@ -31,7 +31,7 @@ partial class Game{
         Array.Clear(equipped,0,GearKinds);
         for(int k=0;k<GearKinds;k++)owned[k]=1;
         int[] slots={0,6,7,8,9,10,11};
-        menu=true;PanelMode(3);coins=20000;
+        menu=true;PanelMode(3);coins=20000; xp=Math.Max(xp,(int)AnglerXPFor(2));
         foreach(int slot in slots){
             ShopSelect(slot);
             int balance=coins;
@@ -53,15 +53,15 @@ partial class Game{
         equipped[0]=equipped[6]=equipped[8]=9;
         Check(GearPressure(7200)<load/2,"rig load");
         Array.Clear(equipped,0,GearKinds);
-        var priceList=new StringBuilder("Рыба;Редкость;Минимум (монет);Средний размер (монет);Трофей от (г);Трофей от (монет);Синий трофей от (г);Синий трофей от (монет);Максимум (монет)\n");
+        var priceList=new StringBuilder("Рыба;Редкость;Минимум (монет);Средний размер (монет);Трофей от (г);Трофей от (монет);Синий трофей от (г);Синий трофей от (монет);Максимум (монет);Опыт за средний экземпляр (XP);Опыт за трофей на пороге (XP)\n");
         for(int i=0;i<CountFish;i++){
             int min=ValueOf(i,(int)(low[i]*1000)),max=ValueOf(i,(int)(high[i]*1000)),mid=ValueOf(i,(int)((low[i]+high[i])*500));
             Check(min<mid&&mid<max,"fish payout "+i);
-            priceList.AppendLine(fish[i]+";"+Rarity(i)+";"+min+";"+mid+";"+trophyAt[i]+";"+ValueOf(i,trophyAt[i])+";"+blueAt[i]+";"+ValueOf(i,blueAt[i])+";"+max);
+            priceList.AppendLine(fish[i]+";"+Rarity(i)+";"+min+";"+mid+";"+trophyAt[i]+";"+ValueOf(i,trophyAt[i])+";"+blueAt[i]+";"+ValueOf(i,blueAt[i])+";"+max+";"+CatchExperience(i,(int)((low[i]+high[i])*500),false)+";"+CatchExperience(i,trophyAt[i],false));
         }
         File.WriteAllText("tests/prices.csv",priceList.ToString(),Encoding.UTF8);
-        var products=new StringBuilder("Раздел;Модель;Характеристика;Цена\n");
-        for(int k=0;k<=12;k++)for(int j=0;j<ShopLimit(k);j++)products.AppendLine(category[k]+";"+ItemName(k,j)+";"+Stat(k,j)+";"+Cost(k,j));
+        var products=new StringBuilder("Раздел;Модель;Характеристика;Цена;Уровень для покупки\n");
+        for(int k=0;k<=12;k++)for(int j=0;j<ShopLimit(k);j++)products.AppendLine(category[k]+";"+ItemName(k,j)+";"+Stat(k,j)+";"+Cost(k,j)+";"+RequiredGearLevel(k,j));
         File.WriteAllText("tests/gear.csv",products.ToString(),Encoding.UTF8);
         menu=false;overlay=0;season=1;SelectWater(0);hour=6;weather=0;
         for(int id=0;id<2;id++){
@@ -87,7 +87,7 @@ partial class Game{
             double[] slow=Replay(m,170,.95,1.0/60,0,1),fast=Replay(m,170,.115,1.0/60,0,1),shorter=Replay(m,60,.115,1.0/60,0,1);
             foreach(var r in new[]{slow,fast,shorter})log.AppendLine(gear[m]+" lift / lateral / peak / echo / scope / interest "+string.Join(" ",r.Select(v=>v.ToString("F3"))));
             Check(fast[2]>slow[2]*2&&fast[1]>slow[1]&&fast[4]>shorter[4]*1.3,"speed and amplitude");
-            Check(fast[3]<slow[3]&&Math.Abs(fast[5]-slow[5])>.1,"signal and interest");
+            Check(fast[3]<slow[3],"lateral sweep leaves the sonar cone");
             double[] thirty=Replay(m,170,.22,1.0/30,0,1),highFps=Replay(m,170,.22,1.0/120,0,1);
             Check(Math.Abs(thirty[0]-highFps[0])<.05&&Math.Abs(thirty[1]-highFps[1])<.15,"frame independence");
         }

@@ -13,7 +13,7 @@ partial class Game {
         fishDepth=-1;echoAge=echoTick=dropAge=fright=0;slowMove=0;
         baseDepth=LakeDepth(px,py);
         depth=Math.Min(depth,Math.Max(.21,baseDepth-(method==6?.24:.58)));
-        lureDepth=.06;threshold=1.6+rand.NextDouble()*1.5;liftSpeed=0;
+        lureDepth=.06;liftSpeed=0;
         ResetMotion();
     }
     void IceLift(){
@@ -39,10 +39,11 @@ partial class Game {
         else lureDepth=Math.Min(wanted,lureDepth+dt*(dropAge<baseDepth/2+.24?2.45:fall));
         echoAge+=dt;
         if(echoStage==0){
-            double effect=actionAge<1.8?actionScore:.052;
-            interest+=dt*effect*Clamp(Rate(px,py,bait,lureDepth),.7,1.8);
-            if(interest>=threshold&&dropAge>baseDepth/2){
-                species=Choose(px,py,bait,lureDepth,false);
+            double effect=actionAge<1.8?actionScore:.056;
+            if(dropAge>baseDepth/2&&Encounter(dt,effect,.115)){
+                int targetFish=Choose(px,py,bait,lureDepth,false);
+                if(targetFish<0){DelayBiteWatch(5,5);SampleEcho(dt);return;}
+                species=targetFish;
                 visits++;echoStage=1;echoAge=fright=slowMove=0;fishDepth=baseDepth-.035;
                 drift=.3+.37*rand.NextDouble();temper=rand.NextDouble();decide=1.05+rand.NextDouble()*1.85;
             }
@@ -59,7 +60,7 @@ partial class Game {
         }else{
             fishDepth=Math.Min(baseDepth,fishDepth+dt*.56);
             if(echoAge>2.6||fishDepth>=baseDepth){
-                echoStage=0;fishDepth=-1;interest=0;echoAge=0;threshold=1.65+rand.NextDouble()*2.2;
+                echoStage=0;fishDepth=-1;echoAge=0;DelayBiteWatch(9,8);
             }
         }
         SampleEcho(dt);

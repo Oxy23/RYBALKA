@@ -15,7 +15,8 @@ partial class Game {
     }
     class Hole {
         public double x,y,flag=-1;
-        public int target,number;
+        public int target,number,trapBait=5;
+        public double trapAge,trapSettle,trapPressure,trapThreshold=double.MaxValue,trapQuality,trapSample;
         public Hole(double px,double py){x=px;y=py;}
     }
     List<Hole> holes=new List<Hole>();
@@ -23,7 +24,8 @@ partial class Game {
     int weather,grams,price,species,feedCount,fishXP;
     bool record,perfect,lowCast;
     double hour,wind,ax=710,ay=460,px,py,depth=1.5,elapsed,power,heat,drilled;
-    double feedX,feedY,feedLife,spotX,spotY,spotTime;
+    double feedX,feedY,feedLife,feedMatures,spotX,spotY,spotTime;
+    double trapCalm,trapLastX,trapLastY;
     double interest,threshold,actionAge,actionScore,castX,castY,lureDepth,lineLeft,slack;
     double tension,stamina,distance,surge,loose,fishX,fishY,fishDir,turnIn,biteTime,hookTime,soundWait;
     static double Distance(double x,double y,double x2,double y2){return Math.Sqrt((x-x2)*(x-x2)+(y-y2)*(y-y2));}
@@ -38,14 +40,14 @@ partial class Game {
     void StartTrip(){
         menu=false;overlay=0;paused=false;note="";notice=0;feedCount=5;feedLife=0;
         hour=new[]{10.0,6.0,8.0,11.0}[season];weather=Winter?2:0;wind=1.4;
-        feetX=640;feetY=570;holes.Clear();NewSpot();ax=season==0?615:spotX;ay=season==0?536:spotY;
+        feetX=640;feetY=570;holes.Clear();trapCalm=0;NewSpot();ax=season==0?615:spotX;ay=season==0?536:spotY;
         SetGear(BagAvailable(preferredMethod)?preferredMethod:Sea?9:new[]{0,0,2,6}[season]);state=Play.Ready;held=false;elapsed=0;Save();
     }
-    void NewSpot(){spotX=480+rand.Next(536);spotY=389+rand.Next(139);spotTime=20+rand.Next(15);}
+    void NewSpot(){spotX=480+rand.Next(536);spotY=389+rand.Next(139);spotTime=38+rand.Next(35);}
     void PassTime(){
         if(menu||state!=Play.Ready||overlay!=0)return;
         hour=(hour+3)%24;weather=rand.Next(3);wind=rand.Next(-40,41)/10.0;
-        NewSpot();feedLife=0;
+        NewSpot();feedLife=0;trapCalm=0;
         foreach(var h in holes)h.flag=-1;
         Tell((Hot?"Жара. Ищите рыбу на глубине":Night?"Ночь. Активны сом, налим и судак":Dawn?"Сумерки. Рыба идёт к берегу":WeatherName+"  •  "+TimeString)+(Winter?"  •  Жерлицы сняты":""));
     }
@@ -57,7 +59,8 @@ partial class Game {
     }
     void CycleFood(){
         if(state!=Play.Ready||menu)return;
-        string s=FoodOptions;bait=FoodId(s[(s.IndexOf("0123456789AB"[bait])+1)%s.Length]);
+        string s=FoodOptions;
+        if(s.Length>0)bait=FoodId(s[(s.IndexOf(BaitSymbol(bait))+1)%s.Length]);
     }
     void ChangeDepth(int dir){if(!menu&&overlay==0&&!paused&&CanDepth&&(state==Play.Ready||FishingNow)){
             if(Winter&&FishingNow){depth=Clamp(depth-dir*.2,.2, LakeDepth(px,py)-.05);if(!MetalIce&&dir>0)slowMove+=.2;}
@@ -67,11 +70,18 @@ partial class Game {
         if(menu||state!=Play.Ready&&!FishingNow)return;
         if(feedCount<=0){Tell("Прикорм закончился до следующего выезда");return;}
         if(Winter&&state==Play.Ready&&Near(ax,ay)==null){Tell("Сначала пробурите лунку");return;}
-        feedCount--;feedX=state==Play.Ready?ax:px;feedY=state==Play.Ready?ay:py;feedLife=65;
-        Sound(1);Tell("Прикорм привлекает мирную рыбу в круге");
+        feedCount--;PutFeed(state==Play.Ready?ax:px,state==Play.Ready?ay:py,110,12);
+        Sound(1);Tell("Прикорм опускается. Мирная рыба подойдёт не сразу");
+    }
+    void PutFeed(double x,double y,double lifetime,double settle){
+        if(feedLife<=0||Distance(x,y,feedX,feedY)>48){
+            feedX=x;feedY=y;feedMatures=clock+settle;
+        }
+        feedLife=Math.Max(feedLife,lifetime);
     }
     double Chance(int i,double x,double y,int food,double level) {
         if(!Eats(i,food))return 0;
+        int baseFood=BaitBase(food);
         bool pred=Predator(i);
         double b=LakeDepth(x,y),p=pref[i],v=i==0||i==4||i==1?1.35:i>=8?.56:1;
         if(Sea){
@@ -82,7 +92,7 @@ partial class Game {
             if(season==1&&group[i]=='x')v*=2;
         }else if(season==0){
             p*=.68;v*=b<2.6?1.75:.75;
-            if(food==0||food==2)v*=1.34;
+            if(baseFood==0||baseFood==2)v*=1.34;
             if(i==9)v*=.12;
         }else if(season==1){
             if(Hot){p+=1.8;v*=b<3?.25:1.32;}
@@ -104,21 +114,65 @@ partial class Game {
         else if(i==9||i==12)v*=.27;
         if(weather==2&&!Winter)v*=i==8||i==13||i==11?1.9:1.12;
         if(!Winter&&Distance(x,y,spotX,spotY)<95)v*=pred?(season==2?3:1.6):1.24;
-        if(feedLife>0&&Distance(x,y,feedX,feedY)<87)v*=pred?.9:2.55;
-        if(food==1&&i==7||food==3&&i==1||food==6&&i==6||food==7&&i==5||food==9&&i==0)v*=1.75;
+        if(feedLife>0&&Distance(x,y,feedX,feedY)<87){
+            double scent=Clamp((clock-feedMatures)/10,0,1)*Clamp(feedLife/24,0,1);
+            v*=pred?1-.06*scent:1+1.15*scent;
+        }
+        if(baseFood==1&&i==7||baseFood==3&&i==1||baseFood==6&&i==6||baseFood==7&&i==5||baseFood==9&&i==0)v*=1.75;
+        v*=BaitPreference(i,food,baseFood,b,level);
         double ideal=("dgjmkhuvqw".IndexOf(group[i])>=0)?b:i==2||i==15||i==11?.35:Math.Min(b,p*.8);
         return v/(1+.24*Math.Pow(b-p,2)+.55*Math.Pow(level-ideal,2));
     }
     int Choose(double x,double y,int food,double level,bool likely){
-        double[] a=local[place].Select(i=>Chance(i,x,y,food,level)).ToArray();
-        if(likely)return local[place][Array.IndexOf(a,a.Max())];
-        double z=rand.NextDouble()*a.Sum();
-        for(int i=0;i<a.Length;i++){z-=a[i];if(z<0)return local[place][i];}
-        return local[place][Array.IndexOf(a,a.Max())];
+        int[] present=local[place];
+        var weights=new double[present.Length];
+        int best=-1,last=-1;double totalWeight=0,max=0;
+        for(int k=0;k<present.Length;k++){
+            double w=Chance(present[k],x,y,food,level);
+            if(!(w>0))continue;
+            weights[k]=w;totalWeight+=w;last=present[k];
+            if(w>max){best=present[k];max=w;}
+        }
+        if(last<0)return -1;
+        if(likely)return best;
+        double target=rand.NextDouble()*totalWeight;
+        for(int k=0;k<weights.Length;k++){
+            if(weights[k]<=0)continue;
+            target-=weights[k];
+            if(target<0)return present[k];
+        }
+        return last; // only the last positive entry, should floating point round up
     }
     double Rate(double x,double y,int food,double level){
         double sum=0;foreach(int i in local[place])sum+=Chance(i,x,y,food,level);
-        return Clamp(Math.Sqrt(sum/(Sea?5:4.5)),.34,2.4);
+        return sum<=0?0:Clamp(Math.Sqrt(sum/(Sea?5:4.5)),.34,2.4);
+    }
+    void SetTrap(Hole hole){
+        hole.number=Enumerable.Range(1,TrapLimit).First(n=>Trap(n)==null);
+        hole.flag=1;hole.target=-1;hole.trapAge=hole.trapPressure=hole.trapSample=0;
+        hole.trapBait=BaitBase(bait)==5?bait:5;
+        hole.trapSettle=TrapMinSoak+rand.NextDouble()*22;
+        hole.trapThreshold=BiteDraw();
+    }
+    void StepTrap(Hole h,double dt){
+        if(h.flag<=0)return;
+        h.trapAge+=dt;
+        double active=Math.Min(dt,h.trapAge-h.trapSettle);
+        if(active<=0)return;
+        // One raised flag briefly disturbs only nearby holes. Each trap still
+        // has its own soak, random draw and local bait/depth evaluation.
+        if(trapCalm>0&&Distance(h.x,h.y,trapLastX,trapLastY)<190)return;
+        double z=LakeDepth(h.x,h.y)-.45;
+        if(h.trapAge>=h.trapSample){
+            h.trapQuality=EncounterQuality(8,h.x,h.y,h.trapBait,z);
+            h.trapSample=h.trapAge+.72;
+        }
+        h.trapPressure+=active*h.trapQuality*.013;
+        if(h.trapPressure<h.trapThreshold)return;
+        int target=Choose(h.x,h.y,h.trapBait,z,false);
+        if(target<0){h.trapPressure=0;h.trapThreshold=BiteDraw();return;}
+        h.target=target;h.flag=0;
+        trapCalm=11+rand.NextDouble()*7;trapLastX=h.x;trapLastY=h.y;
     }
     void Press(){
         if(overlay!=0||paused||menu||held)return;
@@ -141,9 +195,7 @@ partial class Game {
                     else Tell("Здесь стоит жерлица. Выберите другую лунку.");
                 }else if(method==8){
                     if(TrapCount>=TrapLimit){Tell("Уже стоят пять жерлиц. Снимите одну, чтобы переставить.");break;}
-                    hole.number=Enumerable.Range(1,TrapLimit).First(n=>Trap(n)==null);
-                    hole.target=Choose(px,py,5,LakeDepth(px,py)-.4,false);
-                    hole.flag=18+(8+rand.Next(38))/Rate(px,py,5,LakeDepth(px,py)-.4);Tell("Жерлица №"+hole.number+" установлена   •   "+TrapCount+" / "+TrapLimit);
+                    SetTrap(hole);Tell("Жерлица №"+hole.number+" установлена   •   "+TrapCount+" / "+TrapLimit);
                 }else BeginWait();
                 break;
             case Play.Wait:
@@ -165,14 +217,12 @@ partial class Game {
     }
     void BeginWait(){
         state=Play.Wait;rodOrigin=handY;wiggle=handLift=0;elapsed=interest=slack=0;actionAge=5;actionScore=0;
-        threshold=3.1+rand.NextDouble()*2.9;
+        StartBiteWatch();
         castX=px;castY=py;lineLeft=1;
         lureDepth=method==2?.4:method==4?.1:CanDepth?Math.Min(depth,LakeDepth(px,py)):LakeDepth(px,py);
-        if(method==1){
-            if(feedLife>0&&Distance(px,py,feedX,feedY)<80)threshold*=.62;
-            feedLife=46;feedX=px;feedY=py;
-        }
+        if(method==1)PutFeed(px,py,92,9);
         if(IceJig)InitEcho();
+        if(LivePresentation)Tell("Дайте живцу освоиться. Ищите бровку и выставляйте спуск чуть выше дна");
         Sound(1);
     }
     void BeginFight(){
@@ -190,17 +240,20 @@ partial class Game {
         state=Play.Result;held=false;elapsed=0;notice=0;
         record=grams>best[species];
         price=ValueOf(species,grams);
-        fishXP=12+price/4+(perfect?8:0);
+        fishXP=CatchExperience(species,grams,perfect);
         Sound(3);
     }
     void Claim(bool release){
         if(state!=Play.Result)return;
         CaptureProfileCatch();
         total++;counts[species]++;best[species]=Math.Max(grams,best[species]);
-        xp+=fishXP*(release?2:1);if(!release)coins+=price;
+        int previousLevel=AnglerLevel;
+        xp+=release?ReleaseExperience(fishXP):fishXP;
+        if(!release)coins+=price;
         int n=quest%need.Length;
         bool ok=new[]{true,Predator(species),release,grams>1000,method==1||lureDepth>=LakeDepth(px,py)-.45,ActiveLure}[n];
         if(ok&&++progress>=need[n]){int pay=QuestPay;progress=0;quest++;coins+=pay;Tell("Задание выполнено!  +"+pay+" монет");Sound(3);}
+        if(AnglerLevel>previousLevel)Tell("Получен уровень "+AnglerLevel+"   •   Проверьте новые снасти и водоёмы");
         if(IceJig)depth=12;state=Play.Ready;elapsed=0;Save();
     }
     void Step(double dt){
@@ -210,9 +263,8 @@ partial class Game {
         MoveRod(dt);
         hour=(hour+dt/60)%24;feedLife-=dt;spotTime-=dt;
         if(spotTime<=0)NewSpot();
-        foreach(Hole h in holes)if(h.flag>0){
-            h.flag=Math.Max(0,h.flag-dt);
-        }
+        trapCalm-=dt;
+        if(Winter)foreach(Hole h in holes)if(h.flag>0)StepTrap(h,dt);
         if(Winter&&(state==Play.Ready||state==Play.Walk)){
             int dx=(keys.Contains(Keys.D)?1:0)-(keys.Contains(Keys.A)?1:0);
             int dy=(keys.Contains(Keys.S)?1:0)-(keys.Contains(Keys.W)?1:0);
@@ -250,6 +302,7 @@ partial class Game {
     }
     void WaitFish(double dt){
         actionAge+=dt;
+        if(!MetalIce)wetAge+=dt;
         if(IceJig){UpdateEcho(dt);return;}
         double effort=1,b=LakeDepth(px,py);
         if(held){
@@ -262,14 +315,14 @@ partial class Game {
         if(method==2||method==3){
             if(method==2){
                 castX=Clamp(castX+dt*sidePull*23,116,1164);
-                lureDepth=Clamp(lureDepth+dt*((held?-.49:1.12)-Clamp(raiseSpeed*.002,-1.2,1.2)),.35,b);
+                lureDepth=Clamp(lureDepth+dt*((held?-.49:1.12*BaitSinkModifier(bait))-Clamp(raiseSpeed*.002,-1.2,1.2)),.35,b);
                 effort=held?(actionAge<1.6?1.08:.62):actionAge<2.6?1.44:0;
             }
             px=640+(castX-640)*lineLeft;py=556+(castY-556)*lineLeft;
         }
         if(method==3||method==9){
             double target=b;
-            lureDepth=Clamp(lureDepth+dt*(.82-Clamp(raiseSpeed*.004,-1,3)),.12,target);
+            lureDepth=Clamp(lureDepth+dt*(.82*BaitSinkModifier(bait)-Clamp(raiseSpeed*.004,-1,3)),.12,target);
             effort=actionAge<2.9?actionScore:.035;
         }
         if(method==4){
@@ -281,14 +334,16 @@ partial class Game {
         if(method==0||method==5||method==1||method==10){
             px=Clamp(px+(method==0?wind*.9+CurrentSpeed:0)*dt,116,1164);
             lureDepth=method==1||method==10?b:Math.Min(depth,b);
-            if(method==5)effort=.79;
+            if(LivePresentation)effort=.95;
             if(held)effort*=.1;
         }
         lureDepth=Math.Min(lureDepth,LakeDepth(px,py));
         if(lineLeft<=0){ResetRod();Tell("Леска смотана. Выберите точку нового заброса.");return;}
-        interest+=dt*Rate(px,py,bait,lureDepth)*effort*(perfect?1.15:1);
-        if(interest>=threshold&&elapsed>1.8){
-            species=Choose(px,py,bait,lureDepth,false);Take(method==5?2.35:1.75);
+        double intensity=LivePresentation?.014:ActiveLure?(method==9?.065:.089):.124;
+        if(Encounter(dt,effort*BaitWorkModifier(bait)*(perfect?1.09:1),intensity)){
+            int target=Choose(px,py,bait,lureDepth,false);
+            if(target<0){DelayBiteWatch(5,5);return;}
+            species=target;Take(LivePresentation?2.35:1.75);
         }
     }
 }

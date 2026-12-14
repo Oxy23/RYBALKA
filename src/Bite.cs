@@ -2,8 +2,49 @@
 partial class Game {
     bool FishingNow {get{return state==Play.Wait||state==Play.Bite;}}
     bool UsesFloat {get{return method==0||method==5;}}
+    bool LivePresentation {get{return BaitBase(bait)==5&&(method==5||method==10);}}
     double takeDirection,takeDepth,takeX,takeY,takeAcross;
     bool sideways;
+    const double LiveBaitMinSoak=40,TrapMinSoak=73;
+    double wetAge,settleUntil,nextWaterSample,waterQuality;
+    double BiteDraw(){return .075-Math.Log(Math.Max(1e-10,1-rand.NextDouble()));}
+    void StartBiteWatch(){
+        wetAge=0;
+        double settle=LivePresentation?LiveBaitMinSoak:IceJig?12:ActiveLure?5.2:7.5;
+        DelayBiteWatch(settle,LivePresentation?9:IceJig?5:3);
+    }
+    void DelayBiteWatch(double minimum,double spread){
+        interest=0;threshold=BiteDraw();
+        settleUntil=wetAge+minimum+spread*rand.NextDouble();
+        nextWaterSample=-1;
+    }
+    // The local catch pool and a slowly moving school change the real encounter
+    // rate. The same seed plus the same cast gives a comparable run at any FPS.
+    double EncounterQuality(int style,double x,double y,int food,double z){
+        double bottom=LakeDepth(x,y),above=bottom-z;
+        double pool=Math.Pow(Rate(x,y,food,z),1.23);
+        double phase=.5+.5*Math.Sin(hour*2.15+x*.012+y*.073+place*1.35);
+        double window=.43+.72*phase;
+        if(style==5||style==8||style==10&&food==5){
+            double level=style==8?.52:.83;
+            double cover=.42+.77*Math.Exp(-.58*Math.Pow(above-level,2));
+            double light=Winter?(Night?.69:Dawn?1.22:1):Hot?.56:Dawn?1.24:Night?.72:1;
+            return pool*(.76+.3*phase)*cover*light;
+        }
+        double period=Sea?1+.13*Math.Max(0,CurrentSpeed):Winter?(Night?.73:1):Hot?.65:Dawn?1.20:Night?.77:1;
+        return pool*window*period;
+    }
+    bool Encounter(double dt,double effort,double intensity){
+        // Partial first step keeps the true no-bite interval independent of FPS.
+        double active=Math.Min(dt,wetAge-settleUntil);
+        if(active<=0||effort<=0)return false;
+        if(wetAge>=nextWaterSample){
+            waterQuality=EncounterQuality(method,px,py,bait,lureDepth);
+            nextWaterSample=wetAge+.32;
+        }
+        interest+=active*waterQuality*effort*intensity;
+        return interest>=threshold;
+    }
     void Take(double window){
         grams=CatchWeight(species,rand.NextDouble());
         state=Play.Bite;elapsed=0;biteTime=StrikeWindow(window,Rank(species,grams));
@@ -19,6 +60,7 @@ partial class Game {
         }
     }
     void TakeStep(double dt){
+        wetAge+=dt;
         if(IceJig){
             fishDepth=lureDepth=Clamp(takeDepth+.17*TakeForce,.04,baseDepth-.02);
             across=fishAcross=takeAcross+takeDirection*.12*TakeForce;
@@ -30,7 +72,8 @@ partial class Game {
         }
         if(elapsed<biteTime)return;
         // A missed take leaves the lure in the water.
-        state=Play.Wait;elapsed=0;interest=0;threshold=2.2+rand.NextDouble()*3.2;
+        state=Play.Wait;elapsed=0;
+        if(!IceJig)DelayBiteWatch(LivePresentation?25:4.5,LivePresentation?16:4);
         if(IceJig){
             echoStage=3;echoAge=0;refusals++;vSpeed=hSpeed=0;
         }

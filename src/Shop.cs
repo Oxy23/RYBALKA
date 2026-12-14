@@ -13,7 +13,7 @@ partial class Game{
     double shopOffset;
     const int ShopPageSize=8,MaxLineOrder=99;
     const int ShopGridX=274,ShopGridY=153,ShopGridCols=6,ShopCardW=148,ShopCardH=215,ShopColStep=164,ShopRowStep=231;
-    const int StoreText=0xeeeae6,StoreMuted=0xbeb9b1,StoreAccent=0xc4cd65,StoreRule=0xcec9bf;
+    const int StoreText=0xeeeae6,StoreMuted=0xbeb9b1,StoreAccent=0xc4cd65,StoreRule=0xcec9bf,StoreLocked=0xe9b38d;
     readonly List<int> shopCart=new List<int>();
     readonly Dictionary<int,int> shopLineQty=new Dictionary<int,int>();
 
@@ -61,8 +61,15 @@ partial class Game{
     int ShopCartCount {get{return shopCart.Sum(id=>ShopCartQuantity(ShopSlot(id),ShopLevel(id)));}}
     int ShopCartTotal {get{return shopCart.Sum(id=>Cost(ShopSlot(id),ShopLevel(id))*ShopCartQuantity(ShopSlot(id),ShopLevel(id)));}}
     void ShopRemoveCart(int id){shopCart.Remove(id);shopLineQty.Remove(id);}
+    bool ShopLevelLocked(int slot,int level){
+        // Level is a purchase gate, not a restriction on already held
+        // tackle or replenishment of a line model in the backpack.
+        return !Owns(slot,level)&&AnglerLevel<RequiredGearLevel(slot,level);
+    }
+    string ShopLevelNotice(int slot,int level){return "Требуется уровень "+RequiredGearLevel(slot,level);}
     void ShopChangeLineQuantity(int level,int delta){
         if(!ShopValid(LineSlot,level))return;
+        if(delta>0&&ShopLevelLocked(LineSlot,level)){shopNote=ShopLevelNotice(LineSlot,level);return;}
         int id=ShopId(LineSlot,level),qty=ShopCartQuantity(LineSlot,level)+delta;
         if(qty<=0){ShopRemoveCart(id);shopNote="Убрано из корзины";return;}
         if(qty>MaxLineOrder){shopNote="В заказе до "+MaxLineOrder+" упаковок одной модели";return;}
@@ -75,11 +82,12 @@ partial class Game{
         if(!ShopValid(slot,level))return;
         int id=ShopId(slot,level);
         if(shopCart.Contains(id)){ShopRemoveCart(id);shopNote="Убрано из корзины";}
+        else if(ShopLevelLocked(slot,level))shopNote=ShopLevelNotice(slot,level);
         else if(slot==LineSlot)ShopChangeLineQuantity(level,1);
         else if(!Owns(slot,level)){shopCart.Add(id);shopNote="В корзине • "+ShopCartTotal+" мон.";}
     }
     bool ShopCanBuy(int slot,int level){
-        return slot==LineSlot?CanAddLinePacks(level,1):!Owns(slot,level);
+        return !ShopLevelLocked(slot,level)&&(slot==LineSlot?CanAddLinePacks(level,1):!Owns(slot,level));
     }
     // Shared direct/batch validation. Nothing is debited or equipped until
     // every line quantity and one-time item in the transaction is valid.
@@ -90,6 +98,10 @@ partial class Game{
             int slot=ShopSlot(entry.Key),level=ShopLevel(entry.Key),qty=entry.Value;
             if(!ShopValid(slot,level)||qty<=0||qty>MaxLineOrder){
                 shopNote="Проверьте количество товаров";return false;
+            }
+            if(ShopLevelLocked(slot,level)){
+                shopNote=ItemName(slot,level)+": "+ShopLevelNotice(slot,level);
+                return false;
             }
             if(slot==LineSlot){
                 if(!CanAddLinePacks(level,qty)){shopNote="В рюкзаке не помещается леска из заказа";return false;}
@@ -318,13 +330,18 @@ partial class Game{
         Box(x+1,y+1,ShopCardW,ShopCardH,0x161611,120);
         Box(x,y,ShopCardW,ShopCardH,over?0x55534c:0x4a4741,218);
         Box(x,y,ShopCardW,1,0x756f63,97);
-        bool owns=Owns(slot,id),repeat=slot==LineSlot;
+        bool owns=Owns(slot,id),repeat=slot==LineSlot,locked=ShopLevelLocked(slot,id);
+        int required=RequiredGearLevel(slot,id);
         int qty=ShopCartQuantity(slot,id);
         ShopDisplayArt(slot,id,x,y,ShopCardW,109);
         Box(x+11,y+110,126,1,StoreRule);
         Txt(ItemName(slot,id),x+74,y+132,12,StoreAccent,true,0,132);
         string meta=repeat?LineMaterial(id)+"  ·  "+LinePackMeters(id)+" м":shopMakers[ShopManufacturer(slot,id)];
         Txt(meta,x+74,y+162,10,StoreText,true,0,130);
+        if(required>1){
+            Box(x+98,y+7,42,18,locked?0x584333:0x34362a);
+            Txt("Ур. "+required,x+119,y+16,10,locked?StoreLocked:StoreMuted,true);
+        }
         Box(x+11,y+190,126,1,StoreRule);
         Txt(owns&&!repeat?"Куплено":Cost(slot,id)+" мон.",x+74,y+203,11,StoreText,true,1,110);
         if(endY>hitY)Hit(x,hitY,ShopCardW,endY-hitY,()=>ShopOpenModel(slot,id));
@@ -350,7 +367,8 @@ partial class Game{
         TacklePortrait(slot,id,x+9,y+10,w-18,h-18);
     }
     void ShopCard(){
-        bool has=Owns(tab,item),isLine=tab==LineSlot,sell=ShopCanBuy(tab,item);
+        bool has=Owns(tab,item),isLine=tab==LineSlot,sell=ShopCanBuy(tab,item),locked=ShopLevelLocked(tab,item);
+        int required=RequiredGearLevel(tab,item);
         int cost=Cost(tab,item);
         StoreButton(274,105,143,26,"‹  К товарам",()=>{shopInspect=false;shopNote="";});
         Txt(category[tab]+"   /   "+shopMakers[ShopManufacturer(tab,item)],437,118,12,StoreMuted,false,0,550);
@@ -395,12 +413,19 @@ partial class Game{
         }
         Box(789,384,433,1,StoreRule);
         Txt("Цена: "+cost+" мон.",790,406,18,StoreText);
-        string info=shopNote!=""?shopNote:!sell?(isLine?"Запас этой лески заполнен":tab==12?"Эхолот доступен в лунке":"Эта модель уже куплена"):
-            coins<cost?"Не хватает "+(cost-coins)+" мон.":"После покупки: "+(coins-cost)+" мон.";
-        Txt(info,790,443,15,coins<cost&&sell?0xe9ad97:StoreMuted,false,0,421);
+        if(required>1)Txt("Ур. "+required+"  •  У вас "+AnglerLevel,1132,406,14,locked?StoreLocked:StoreMuted,true,0,174);
+        if(locked)Txt(ShopLevelNotice(tab,item),790,443,15,StoreLocked,false,0,421);
+        else{
+            string info=shopNote!=""?shopNote:!sell?(isLine?"Запас этой лески заполнен":tab==12?"Эхолот доступен в лунке":"Эта модель уже куплена"):
+                coins<cost?"Не хватает "+(cost-coins)+" мон.":"После покупки: "+(coins-cost)+" мон.";
+            Txt(info,790,443,15,coins<cost&&sell?0xe9ad97:StoreMuted,false,0,421);
+        }
         if(!isLine&&has)StoreButton(861,476,278,38,"Открыть в рюкзаке",()=>OpenBagFor(tab));
         else if(sell&&coins>=cost)StoreButton(861,476,278,38,isLine?"Купить 1 упаковку":"Купить",Buy,true);
-        else Txt("Покупка недоступна",1000,496,15,StoreMuted,true);
+        else{
+            Box(861,476,278,38,0x41403a);
+            Txt(locked?"Откроется на ур. "+required:"Покупка недоступна",1000,496,15,locked?StoreLocked:StoreMuted,true);
+        }
         int qty=ShopCartQuantity(tab,item);
         if(isLine){
             if(qty>0)StoreButton(788,558,40,28,"−",()=>ShopChangeLineQuantity(item,-1));
@@ -424,6 +449,7 @@ partial class Game{
             return;
         }
         int pages=(count+ShopPageSize-1)/ShopPageSize;
+        bool lockedOrder=shopCart.Any(id=>ShopLevelLocked(ShopSlot(id),ShopLevel(id)));
         shopCartPage=Math.Min(shopCartPage,pages-1);
         Txt("МОДЕЛЬ",165,165,11,StoreMuted);
         Txt("СУММА",580,165,11,StoreMuted,true);
@@ -433,15 +459,16 @@ partial class Game{
             if(pos>=count)break;
             int id=shopCart[pos],slot=ShopSlot(id),level=ShopLevel(id),y=180+48*row;
             int qty=ShopCartQuantity(slot,level);
+            bool locked=ShopLevelLocked(slot,level);
             Box(83,y,728,45,Over(83,y,728,45)?0x55524a:0x44423b,216);
             TacklePortrait(slot,level,91,y+2,57,38);
             Txt(ItemName(slot,level),165,y+14,15,StoreText,false,0,282);
-            Txt(category[slot],165,y+32,11,StoreMuted,false,0,282);
+            Txt(locked?category[slot]+"   •   "+ShopLevelNotice(slot,level):category[slot],165,y+32,11,locked?StoreLocked:StoreMuted,false,0,282);
             Txt(Cost(slot,level)*qty+" мон.",580,y+21,15,StoreText,true);
             Hit(83,y,728,45,()=>{ShopSelect(slot);ShopOpenModel(slot,level);});
             StoreButton(647,y+8,43,29,"−",()=>{ShopCartOrRemoveOne(slot,level);shopNote="";});
             Txt(slot==LineSlot?qty+" уп.":"1 шт.",725,y+21,14,StoreMuted,true);
-            if(slot==LineSlot)StoreButton(759,y+8,43,29,"+",()=>ShopChangeLineQuantity(level,1));
+            if(slot==LineSlot&&!locked)StoreButton(759,y+8,43,29,"+",()=>ShopChangeLineQuantity(level,1));
         }
         if(pages>1){
             StoreButton(83,585,132,34,"Назад",()=>shopCartPage=Math.Max(0,shopCartPage-1));
@@ -457,7 +484,8 @@ partial class Game{
         Txt(due+" мон.",1037,310,30,StoreAccent,true);
         Txt(coins>=due?"Остаток: "+(coins-due)+" мон.":"Не хватает "+(due-coins)+" мон.",1037,358,16,coins>=due?StoreText:0xe9ad97,true,0,384);
         Txt(shopNote==""?"Снасти появятся в рюкзаке.":shopNote,1037,426,14,StoreMuted,true,0,374);
-        if(coins>=due)StoreButton(865,504,345,42,"Купить всё",()=>ShopCheckout(),true);
+        if(lockedOrder)Txt("Уберите товары с ограничением уровня",1037,525,15,StoreLocked,true);
+        else if(coins>=due)StoreButton(865,504,345,42,"Купить всё",()=>ShopCheckout(),true);
         else Txt("Недостаточно монет",1037,525,17,StoreMuted,true);
     }
 }

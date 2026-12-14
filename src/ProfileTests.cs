@@ -12,7 +12,7 @@ partial class Game {
     }
     void AnglerProfileTests(StringBuilder log){
         savePath=Path.GetFullPath("tests/angler-fixture.txt");
-        string[] extras={"",".reels",".kits",".angler",".angler.tmp",".tmp"};
+        string[] extras={"",".reels",".kits",".waters",".angler",".angler.tmp",".tmp"};
         try{
             foreach(string extra in extras)File.Delete(savePath+extra);
             const int zander=6,tuna=156;

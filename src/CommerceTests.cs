@@ -12,7 +12,7 @@ partial class Game {
         // A separate profile keeps these cases isolated from the existing simulation suite.
         savePath=Path.GetFullPath("tests/commerce-profile.txt");
         try{
-            foreach(string extra in new[]{"",".reels",".kits",".tmp"})File.Delete(savePath+extra);
+            foreach(string extra in new[]{"",".reels",".kits",".waters",".tmp"})File.Delete(savePath+extra);
             menu=true;season=1;SelectWater(0);state=Play.Ready;SetGear(0);
             coins=0;PanelMode(3);ShopSelect(1);item=2;
             Buy();Check(!Owns(1,2)&&coins==0,"cannot buy an unaffordable rod");
@@ -69,7 +69,7 @@ partial class Game {
             log.AppendLine("shop / atomic basket / owned items / assembly / blocked swap / quick slots / inventory save OK");
             SpoolAndRangeTests(log);
         }finally{
-            foreach(string extra in new[]{"",".reels",".kits",".tmp"})File.Delete(savePath+extra);
+            foreach(string extra in new[]{"",".reels",".kits",".waters",".tmp"})File.Delete(savePath+extra);
         }
     }
     void SpoolAndRangeTests(StringBuilder log){
@@ -83,6 +83,7 @@ partial class Game {
         }
 
         menu=false;overlay=0;state=Play.Ready;season=1;SelectWater(0);SetGear(0);
+        xp=(int)AnglerXPFor(12);
         PanelMode(3);ShopSelect(LineSlot);Shot("store-top-categories");
         mx=413;my=66;ClickGame();
         Check(shopDropdown==0,"top rod department opens a dropdown");

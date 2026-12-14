@@ -39,12 +39,14 @@ partial class Game{
                 if(s==3&&p==9)Shot("sea");
                 foreach(char ch in Options){
                     SetGear(ch-'0');
+                    bool reachableOnMethod=false;
                     foreach(char food in FoodOptions){
                         bait=FoodId(food);
                         bool valid=false;
                         foreach(int i in local[p])if(Chance(i,720,460,bait,2)>0){possible[i]=true;valid=true;}
-                        Check(valid,"bait "+bait);setups++;
+                        if(valid){reachableOnMethod=true;setups++;}
                     }
+                    Check(reachableOnMethod,"some realistic bait remains available for method on this water");
                 }
                 report.AppendLine(places[p]+" / "+seasons[s]+" / "+local[p].Length+" species / "+Options);
             }
@@ -64,17 +66,20 @@ partial class Game{
                     }
                     Check(holes.Count==1,"missing hole");Release();Press();Release();
                     if(m==8){
-                        for(int j=0;j<5700&&holes[0].flag>0;j++)Step(.03);
+                        for(int j=0;j<20000&&holes[0].flag>0;j++)Step(.03);
                         Check(holes[0].flag==0,"flag");
                         Shot("flag");Press();Release();
                     }
                 }else{Press();Step(Goal/1.03);Release();Step(.61);}
                 if(m==0)Shot("waiting");
-                for(int j=0;j<6800&&state==Play.Wait;j++){
-                    if(IceJig&&j==220)Shot("sonar"+m);
+                for(int j=0;j<30000&&(state==Play.Wait||m!=8&&state==Play.Ready);j++){
+                    if(state==Play.Ready){
+                        Press();if(state==Play.Charge)Step(Goal/1.03);Release();if(state==Play.Air)Step(.61);
+                    }
+                    if(IceJig&&j==470)Shot("sonar"+m);
                     if(ActiveLure){
-                        if(method==2){if(j%40<27)Press();else Release();}
-                        else if(j%(method==6?29:IceJig?83:40)==0){if(method==4){Press();Step(.22);Release();}else Twitch();}
+                        if(method==2){if(j%48<24)Press();else Release();}
+                        else if(j%(method==6?83:method==7?127:IceJig?107:59)==0){if(method==4){Press();Step(.25);Release();}else Twitch();}
                     }
                     Step(.03);
                 }
@@ -107,8 +112,8 @@ partial class Game{
             int approaches=0,turned=0,zander=0;
             for(int run=0;run<30;run++){
                 ResetRod();SetGear(run%2==0?7:11);Press();Release();
-                for(int j=0;j<3200&&state==Play.Wait;j++){
-                    if(j%93==0)Twitch();
+                for(int j=0;j<10500&&state==Play.Wait;j++){
+                    if(j%(method==7?127:113)==0)Twitch();
                     Step(.03);
                     if(run==0&&j==170)Shot("zander");
                 }
@@ -139,6 +144,12 @@ partial class Game{
             report.AppendLine("mouse aiming / reeling / twitch / strike / depth OK");
             BalanceTests(report);
             CombatTests(report);
+            using(var fight=new Game(true))fight.FightDifficultyTests(report);
+            using(var economy=new Game(true))economy.EconomyTests(report);
+            using(var pacing=new Game(true))pacing.BitePacingTests(report);
+            using(var lure=new Game(true))lure.LureSetTests(report);
+            using(var diet=new Game(true))diet.BaitPreferenceTests(report);
+            using(var progression=new Game(true))progression.ProgressionTests(report);
             DisplayTests(report);
             TrophyTests(report);
             using(var commerce=new Game(true))commerce.CommerceTests(report);
