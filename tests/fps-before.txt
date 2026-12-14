@@ -1,0 +1,7 @@
+Offscreen 1920x1080 / animated mouse / 0.5s warmup per scene
+Sonar: 156 frames / 2,50s = 62,5 FPS, p95 17,00ms, >16.67ms 12
+Fight: 158 frames / 2,48s = 63,6 FPS, p95 16,53ms, >16.67ms 5
+Shore: 158 frames / 2,50s = 63,3 FPS, p95 17,04ms, >16.67ms 12
+Night ice (5 traps): 159 frames / 2,49s = 63,8 FPS, p95 17,06ms, >16.67ms 14
+Depth map: 83 frames / 2,49s = 33,3 FPS, p95 31,47ms, >16.67ms 83
+Menu: 98 frames / 2,50s = 39,2 FPS, p95 26,70ms, >16.67ms 98

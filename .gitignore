@@ -1,0 +1,10 @@
+
+# RYBALKA local-only files
+.godot/
+/build/
+*.exe
+*.pck
+.env
+.env.*
+!.env.example
+push_rybalka.cmd

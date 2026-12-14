@@ -1,0 +1,11 @@
+Offscreen 1920x1080 / queued mouse movement / 0.5s warmup per scene
+Sonar: 200 frames / 2,50s = 80,0 FPS, p95 13,67ms, >16.67ms 0
+Fight: 200 frames / 2,50s = 80,0 FPS, p95 13,44ms, >16.67ms 0
+Shore: 200 frames / 2,50s = 80,0 FPS, p95 13,60ms, >16.67ms 0
+Night ice (5 traps): 199 frames / 2,49s = 80,0 FPS, p95 13,69ms, >16.67ms 0
+Depth map: 200 frames / 2,50s = 80,0 FPS, p95 13,37ms, >16.67ms 0
+Menu: 199 frames / 2,49s = 80,0 FPS, p95 13,25ms, >16.67ms 0
+Journal: 199 frames / 2,49s = 80,0 FPS, p95 13,40ms, >16.67ms 0
+Shop: 199 frames / 2,49s = 80,0 FPS, p95 13,45ms, >16.67ms 0
+Waters: 199 frames / 2,49s = 80,0 FPS, p95 13,27ms, >16.67ms 0
+Night sonar: 199 frames / 2,49s = 80,0 FPS, p95 13,76ms, >16.67ms 0

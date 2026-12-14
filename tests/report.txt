@@ -1,0 +1,84 @@
+Сосновое озеро / Весна / 35 species / 012345
+Сосновое озеро / Лето / 35 species / 012345
+Сосновое озеро / Осень / 35 species / 012345
+Сосновое озеро / Зима / 35 species / 67;8
+Река у мельницы / Весна / 40 species / 012345
+Река у мельницы / Лето / 40 species / 012345
+Река у мельницы / Осень / 40 species / 012345
+Река у мельницы / Зима / 40 species / 67;8
+Горный порог / Весна / 33 species / 0243
+Горный порог / Лето / 33 species / 0243
+Горный порог / Осень / 33 species / 0243
+Горный порог / Зима / 33 species / 67;8
+Берёзовый пруд / Весна / 36 species / 0152
+Берёзовый пруд / Лето / 36 species / 0152
+Берёзовый пруд / Осень / 36 species / 0152
+Берёзовый пруд / Зима / 36 species / 67;8
+Водохранилище / Весна / 52 species / 01235
+Водохранилище / Лето / 52 species / 01235
+Водохранилище / Осень / 52 species / 01235
+Водохранилище / Зима / 52 species / 67;8
+Камышовая дельта / Весна / 48 species / 01235
+Камышовая дельта / Лето / 48 species / 01235
+Камышовая дельта / Осень / 48 species / 01235
+Камышовая дельта / Зима / 48 species / 67;8
+Набережная / Весна / 43 species / 012345
+Набережная / Лето / 43 species / 012345
+Набережная / Осень / 43 species / 012345
+Набережная / Зима / 43 species / 67;8
+Скалы Байкала / Весна / 35 species / 012345
+Скалы Байкала / Лето / 35 species / 012345
+Скалы Байкала / Осень / 35 species / 012345
+Скалы Байкала / Зима / 35 species / 67;8
+Ленские столбы / Весна / 43 species / 012345
+Ленские столбы / Лето / 43 species / 012345
+Ленские столбы / Осень / 43 species / 012345
+Ленские столбы / Зима / 43 species / 67;8
+Северное море / Весна / 63 species / 9:02
+Северное море / Лето / 63 species / 9:02
+Северное море / Осень / 63 species / 9:02
+Северное море / Зима / 63 species / 9:02
+393 combinations / all 160 reachable
+Поплавок -> Ротан 488 г
+Фидер -> Верховка 17 г
+Спиннинг -> Окунь 149 г
+Джиг -> Окунь 980 г
+Нахлыст -> Жерех 515 г
+Живцовая -> Озёрный голец 5,661 кг
+approaches 2 retreats 1
+Мормышка -> Окунь 148 г
+approaches 4 retreats 3
+Балансир -> Щука 1,487 кг
+Жерлица -> Судак 1,978 кг
+Пилькер -> Менёк 3,884 кг
+Морская донка -> Золотистый окунь 4,526 кг
+approaches 4 retreats 3
+Зимняя блесна -> Судак 918 г
+device purchase & save OK
+winter trials / 30: approaches 62 retreats 32 zander bites 19
+mouse aiming / reeling / twitch / strike / depth OK
+old profile import OK
+Судак habitat weight / deep 14,27 shallow 0,47
+Лещ habitat weight / deep 6,32 shallow 0,31
+average gross / 1000 landed (lake worm): 24,2
+Балансир lift / lateral / peak / echo / scope / interest 0,408 0,159 0,432 0,983 0,407 4,747
+Балансир lift / lateral / peak / echo / scope / interest 0,597 0,701 2,424 0,703 0,568 7,298
+Балансир lift / lateral / peak / echo / scope / interest 0,153 0,103 0,851 0,993 0,149 4,742
+Зимняя блесна lift / lateral / peak / echo / scope / interest 0,407 0,028 0,432 1,000 0,407 4,614
+Зимняя блесна lift / lateral / peak / echo / scope / interest 0,595 0,153 2,424 0,983 0,591 6,670
+Зимняя блесна lift / lateral / peak / echo / scope / interest 0,153 0,120 0,851 0,991 0,149 4,705
+tackle / economy / bathymetry / winter physics OK
+follow / oppose (kgf) 0,16 / 1,49
+reel curve / wheel / drag slip / rod flex / break / spool / slack / controlled landing / 30 vs 120 FPS OK
+5 independent tip-ups / sixth refused / number reuse / background / flag click / collect / time skip OK
+Output 1440x810 / scale 1,125 / margins 0 0
+Output 1366x768 / scale 1,066667 / margins 0 0
+Output 1000x790 / scale 0,78125 / margins 0 114
+Output 1573x780 / scale 1,083333 / margins 93 0
+Journal selection / page change / depth chart refresh OK
+Output 1920x1080 / scale 1,5 / margins 0 0
+Native frames / stable HUD / input / margins / F11 OK
+160 species: gram boundaries, price jumps, max weight, 100000 rolls 3600 gold / 400 blue OK
+Zander: 4999g 5,02s, 5000g 6,30s, 6500g 7,12s
+95 kg tuna landed: 18,88s / sale, release and history OK
+PASS
