@@ -6,7 +6,7 @@ using System.Drawing.Text;
 using System.Windows.Forms;
 using System.Linq;
 partial class Game {
-    const int Ink=0x102438,Light=0xfff6d8,Gold=0xffca57,Ice=0xbcdeee,Aqua=0x66e8c1,Red=0xff775c,Panel=0x132f45,Blue=0x214760;
+    const int Ink=0x11191b,Light=0xf5f7f3,Gold=0xffcc66,Ice=0xb9c6c6,Aqua=0xc0df68,Red=0xf5826f,Panel=0x182122,Blue=0x283335;
     Graphics g;
     Bitmap[] scenes=new Bitmap[10],fishes=new Bitmap[10];
     Bitmap background,iceArt;
@@ -26,7 +26,11 @@ partial class Game {
     }
     void MovePoint(MouseEventArgs e){
         mx=(int)((e.X-ox)/ratio);my=(int)((e.Y-oy)/ratio);
-        if(!menu&&!paused&&overlay==0&&(state==Play.Ready||state==Play.Charge)&&OnWater){ax=mx;ay=my;}
+        if(!menu&&!paused&&overlay==0&&(state==Play.Ready||state==Play.Charge)&&OnWater){
+            // Opening a rod selector or adjusting tackle must not change the selected cast.
+            if(state==Play.Ready&&OverHudControls)return;
+            ax=mx;ay=my;
+        }
     }
     bool OnWater{get{return mx>=109&&mx<=1171&&my>=366&&my<=572;}}
     void ClickGame(){
@@ -46,8 +50,29 @@ partial class Game {
     void Tile(int x,int y,int w,int h,int col,int a=255,int r=6){
         using(var b=new SolidBrush(C(col,a)))g.FillPolygon(b,new Point[]{new Point(x+r,y),new Point(x+w-r,y),new Point(x+w,y+r),new Point(x+w,y+h-r),new Point(x+w-r,y+h),new Point(x+r,y+h),new Point(x,y+h-r),new Point(x,y+r)});
     }
-    void Card(int x,int y,int w,int h,int bg=Panel,int edge=0x507088,int opacity=244){
-        Tile(x,y+5,w,h,0x081b2d,127);Tile(x,y,w,h,edge);Tile(x+2,y+2,w-4,h-4,bg,opacity,5);
+    // A single antialiased edge shared by the glass HUD and the field notebook.
+    // The fill is not painted over an opaque border, so the water stays visible.
+    void Glass(int x,int y,int w,int h,int radius,int fill,int opacity,int edge=0xffffff,int edgeAlpha=0){
+        if(w<1||h<1)return;
+        var mode=g.SmoothingMode;
+        if(mode!=SmoothingMode.AntiAlias)g.SmoothingMode=SmoothingMode.AntiAlias;
+        int d=Math.Max(1,Math.Min(2*radius,Math.Min(w,h)));
+        using(var path=new GraphicsPath()){
+            path.AddArc(x,y,d,d,180,90);
+            path.AddArc(x+w-d,y,d,d,270,90);
+            path.AddArc(x+w-d,y+h-d,d,d,0,90);
+            path.AddArc(x,y+h-d,d,d,90,90);
+            path.CloseFigure();
+            using(var paint=new SolidBrush(C(fill,opacity)))g.FillPath(paint,path);
+            if(edgeAlpha>0)using(var pen=new Pen(C(edge,edgeAlpha),1f))g.DrawPath(pen,path);
+        }
+        if(mode!=SmoothingMode.AntiAlias)g.SmoothingMode=mode;
+    }
+    void Card(int x,int y,int w,int h,int bg=Panel,int edge=0x536060,int opacity=244){
+        int r=h>=80?13:8;
+        if(h>=80)Glass(x,y+3,w,h,r,0x040808,58);
+        bool accented=edge==Gold||edge==Aqua||edge==Red||edge==Light;
+        Glass(x,y,w,h,r,bg,opacity,edge,accented?195:135);
     }
     void Fade(int x,int y,int w,int h,int a,int b,int col=0x07192b){
         using(var brush=new LinearGradientBrush(new Rectangle(x,y,w,h),C(col,a),C(col,b),90f))g.FillRectangle(brush,x,y,w,h);
@@ -70,14 +95,27 @@ partial class Game {
         if(max>0)while(size>11&&g.MeasureString(s,f).Width>max)f=Face(--size,bold);
         using(var brush=new SolidBrush(C(c)))g.DrawString(s,f,brush,new PointF(x,y),mid?center:left);
     }
-    void IconAt(string s,int x,int y,int size=20,int c=Light){Txt(s,x,y,size,c,true,3);}
+    void IconAt(string s,int x,int y,int size=20,int c=Light){
+        // Common controls remain legible on systems without the private MDL2 glyphs.
+        int r=Math.Max(4,size/4);
+        var mode=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
+        switch(s){
+            case "\uE8BB":Line(x-r,y-r,x+r,y+r,c,1.9f);Line(x-r,y+r,x+r,y-r,c,1.9f);break;
+            case "\uE73E":Line(x-r-1,y,x-1,y+r,c,1.9f);Line(x-1,y+r,x+r+2,y-r,c,1.9f);break;
+            case "\uE76B":case "\uE76C":
+                int step=s=="\uE76B"?-1:1;
+                Line(x-step*r*.55,y-r*1.3,x+step*r*.65,y,c,1.9f);
+                Line(x+step*r*.65,y,x-step*r*.55,y+r*1.3,c,1.9f);break;
+            default:Txt(s,x,y,size,c,true,3);break;
+        }
+        g.SmoothingMode=mode;
+    }
     void Btn(int x,int y,int w,int h,string label,Action action,bool gold=false,int size=18,string symbol=""){
-        bool over=Over(x,y,w,h);
-        int color=gold?Ink:over?Gold:Light;
-        Card(x,y,w,h,gold?(over?0xffe98d:Gold):(over?0x305b74:Panel),gold?0xffed9a:over?Gold:0x52768d,255);
-        if(gold){Box(x+5,y+h-5,w-10,4,0xd78b32);Box(x+6,y+2,w-12,3,0xffe598);}
-        if(symbol!="")IconAt(symbol,label.Length>0?x+25:x+w/2,y+h/2,label.Length>0?19:21,color);
-        Txt(label,x+w/2+(symbol!=""?10:0),y+h/2-1,size,color,true,gold?2:1,w-(symbol!=""?46:10));
+        bool over=Over(x,y,w,h),hasIcon=symbol.Length>0,hasText=label.Length>0;
+        int color=gold?Ink:over?Aqua:Light;
+        Glass(x,y,w,h,Math.Min(10,h/4),gold?(over?0xd4ed94:Aqua):over?0x35463f:Blue,gold?255:234,over?Aqua:Light,over?165:gold?0:42);
+        if(hasIcon)IconAt(symbol,hasText?x+21:x+w/2,y+h/2,Math.Min(h-5,hasText?17:21),color);
+        if(hasText)Txt(label,x+w/2+(hasIcon?12:0),y+h/2,size,color,true,1,w-(hasIcon?38:14));
         Hit(x,y,w,h,action);
     }
     void Bar(int x,int y,int w,double amount,int color,int h=12){
@@ -158,21 +196,28 @@ partial class Game {
         }
         BeginViewport(gr,scale,x0,y0,background);
         World(night==145?0:night);
-        if(menu)Home();else Hud();
+        if(menu)Home();else if(overlay==0&&!paused&&state!=Play.Result)CinematicHud();
         if(!menu&&state==Play.Result){Shade();Result();}
         if(paused){Shade();PauseScreen();}
-        if(notice>0&&overlay==0&&!paused){
-            int w=Math.Min(840,(int)g.MeasureString(note,Face(18)).Width+46);
-            Tile(640-w/2,102,w,42,Ink,248);Txt(note,640,122,18,Gold,true);
-        }
+        if(notice>0&&!menu&&overlay==0&&!paused&&state!=Play.Result)HudNotice();
     }
-    void Shade(){buttons.Clear();Box(0,0,1280,720,0x061629,169);}
+    void Shade(){buttons.Clear();Box(0,0,1280,720,0x070d0e,155);}
     void World(int night){
-        if(!Winter)for(int i=0;i<90;i++){
-            int x=60+i*737%1160,y=368+i*133%310;
-            double f=Math.Sin(clock*2.7+i*2.42);
-            if(menu&&y>=447||!menu&&bathymetry&&y<=573)continue;
-            if(f>0)Box(x+(int)(f*7),y,5+i%23,2,0xffffea,(int)(f*f*112));
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        // Reflections break into fine moving crests instead of opaque square pixels.
+        if(!Winter){
+            using(var crest=new Pen(C(0xe5f2ee),.85f)){
+                for(int i=0;i<65;i++){
+                    int y=355+i*131%245;
+                    if((menu&&y>=447)||(!menu&&bathymetry&&y<=573))continue;
+                    double wave=Math.Sin(clock*(1.15+.09*(i%7))+i*2.42);
+                    if(wave<0)continue;
+                    float x=(float)(85+i*737%1110+Math.Sin(i*2.6+clock*.45)*9);
+                    float w=(float)(5+i%13)*(y-130)/320f;
+                    crest.Color=C(0xe5f2ee,(int)(wave*wave*(menu?42:66)));
+                    g.DrawBezier(crest,x,y,x+w*.25f,y-.9f,x+w*.7f,y+.8f,x+w,y-.35f);
+                }
+            }
         }
         if(!menu){
             if(night>0){
@@ -181,38 +226,60 @@ partial class Game {
                     Box(0,366,109,207,0x06143c,night);Box(1172,366,108,207,0x06143c,night);
                 }else Box(0,0,1280,720,0x06143c,night);
             }
-            if(weather==2)for(int i=0;i<130;i++){
-                double x=(i*347+clock*(wind*16+15)+1280000)%1280,y=(i*727+clock*(season==3?47+i%47:485))%720;
-                if(season==3)Box((int)(x+Math.Sin(clock+i)*12),(int)y,3,3,Light,205);
-                else Line(x,y,x+wind,y+12,Ice,1,125);
+            if(weather==2){
+                for(int i=0;i<99;i++){
+                    double x=(i*347+clock*(wind*16+15)+1280000)%1280;
+                    double y=(i*727+clock*(season==3?34+i%41:490))%720;
+                    if(season==3){
+                        double r=1+(i%6)*.31;
+                        Oval(x+Math.Sin(clock+i)*12,y,r,r*1.06,0xf5faff,92+i%5*22,true);
+                    }else Line(x,y,x+wind,y+8+(i%8),0xd3e5e9,.85f,60+i%4*11);
+                }
             }
         }
-        for(int i=0;i<20;i++){
+        if(season==0||season==2)for(int i=0;i<12;i++){
             double f=(i*73+clock*26)%670;
-            int x=(int)((i*353+clock*22+25*Math.Sin(clock+i))%1280);
-            if(menu&&(f<220||f>=447))continue;
-            if(season!=1&&f>60)Box(x,(int)f,5,season==2?4:3,new[]{0xffbcce,Light,0xff9a32,0xffffff}[season],198);
+            double x=(i*353+clock*22+25*Math.Sin(clock+i))%1280;
+            if(f<=60||menu&&(f<220||f>=447))continue;
+            double a=clock*2.6+i;
+            Line(x,f,x+Math.Cos(a)*4.5,f+Math.Sin(a)*2.8,season==0?0xffd9dc:0xdfa25e,1.8f,142);
         }
         if(!menu&&!CloseIce&&bathymetry)ShowMap();
-        if(!menu&&!Winter){
-            for(int i=0;i<4;i++){
-                double t=(clock*.74+i*.23)%1;
-                Oval(spotX+i*22-34,spotY+Math.Sin(i*2)*14,4+t*85,2+t*19,0xffffff,(int)((1-t)*222));
-                if(t<.32)Box((int)spotX+i*22-34,(int)(spotY+Math.Sin(i*2)*14-Math.Sin(t*10)*10),5,4,Light);
+        if(!menu&&!Winter&&!bathymetry){
+            for(int i=0;i<3;i++){
+                double t=(clock*.54+i*.32)%1;
+                double x=spotX+i*19-23,y=spotY+Math.Sin(i*2)*9;
+                double w=4+t*64,h=2+t*13;
+                Oval(x,y+.9,w,h,0x142129,(int)((1-t)*89),false,1f);
+                Oval(x,y,w,h,0xedf6f5,(int)((1-t)*151),false,1.15f);
+                if(t<.23)Oval(x,y-Math.Sin(t*13)*4,3.8,2.1,Light,(int)(114*(1-t*4)),true);
             }
         }
-        if(!menu&&!CloseIce&&feedLife>0)Oval(feedX,feedY,164,45,Gold,190);
+        if(!menu&&!CloseIce&&feedLife>0){
+            int alpha=(int)(Clamp(feedLife/10,0,1)*90);
+            Oval(feedX,feedY,137,32,0xc0ddaa,alpha,false,1f);
+            Oval(feedX,feedY,135,30,0x0d1b19,alpha/2,false,.8f);
+        }
         if(!menu&&Winter&&!CloseIce)foreach(Hole h in holes){
-            Oval(h.x,h.y,60,24,0xd4faff,255,true);Oval(h.x,h.y-2,49,17,0x173451,255,true);
+            Oval(h.x,h.y+1,60,23,0x5d829d,126,true);
+            Oval(h.x,h.y,55,21,0xdce9f2,240,true);
+            Oval(h.x,h.y-1,46,16,0x132939,246,true);
+            Oval(h.x,h.y+1,41,12,0x234556,210,true);
+            Line(h.x-12,h.y-2,h.x-.5,h.y-3,0xbae3f0,1f,147);
             if(h.flag>=0){
                 int y=(int)h.y,x=(int)h.x;
                 int height=h.flag==0?72:31;
-                Box(x-21,y-6,42,6,Ink);Box(x-3,y-height,5,height,Ink);
-                Tile(x-1,y-height-2,33,24,Ink,255,3);
-                Tile(x+1,y-height,29,20,h.flag==0?0xff422f:Gold,255,2);
-                Txt(h.number.ToString(),x+15,y-height+9,15,h.flag==0?Light:Ink,true);
-                Oval(x-9,y-11,19,19,Ink,255,true);
-                Oval(x-9,y-11,12,12,Ice,255,false,3);
+                int fabric=h.flag==0?0xff573a:0xebaa3c;
+                Oval(x-1,y-2,49,10,0x0b181d,186,true);
+                Line(x-3,y-3,x-3,y-height,0x20292d,3);
+                using(var brush=new SolidBrush(C(fabric))){
+                    g.FillPolygon(brush,new[]{new Point(x-2,y-height),new Point(x+29,y-height+2),
+                      new Point(x+26,y-height+12),new Point(x+29,y-height+22),new Point(x-2,y-height+21)});
+                }
+                Txt(h.number.ToString(),x+11,y-height+11,14,h.flag==0?Light:Ink,true);
+                Oval(x-9,y-11,19,19,0x10191d,255,true);
+                Oval(x-9,y-11,12,12,0x849498,255,false,2);
+                Oval(x-9,y-11,4,4,Ice,220,true);
                 Hole current=h;
                 if(state==Play.Ready)Hit(x-6,y-height-4,42,29,()=>VisitTrap(current));
 
@@ -222,7 +289,7 @@ partial class Game {
             g.SmoothingMode=SmoothingMode.AntiAlias;
             DrawParkedRods();
             FirstPerson();
-            g.SmoothingMode=SmoothingMode.None;
         }
+        g.SmoothingMode=SmoothingMode.None;
     }
 }

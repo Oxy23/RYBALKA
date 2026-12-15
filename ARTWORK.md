@@ -2,6 +2,18 @@
 
 Встроенный ImageGen. Изображения в папке art. Прозрачный фон включён для рыб.
 
+## Кинематографические сцены №03 / №08
+
+* `water-cinema-0.jpg`: открытая вода Соснового озера, рассвет с низкой точки на берегу, ветви слева и отражения прозрачной воды.
+* `water-frozen-0.jpg` … `water-frozen-8.jpg`: девять независимых панорам ImageGen 1672 × 941, с характерным берегом и настоящим снежно-ледовым передним планом. На панорамах нет экипировки и интерфейса.
+* `grip-summer.png`, `grip-winter.png`: отдельные прозрачные ракурсы руки с рукоятью и катушкой. Код поворачивает изображение вокруг соединения рукояти и бланка; кривизна, кольца и леска строятся из текущего состояния снасти.
+* `grip-reeling.png`: отдельный хват левой кисти. Её точка захвата вычисляется от вращающейся ручки катушки, а рукав опускается за край экрана после остановки.
+* `fish.png`, `fish1.png` … `fish9.png`: десять обновлённых атласов из 16 фотореалистичных рыб каждый, с прозрачностью, прежним порядком ячеек и неизменными идентификаторами видов.
+* `hole-ice.png`: прозрачный передний план из мокрой ледяной крошки и воды. Лунка не нарисована в фоне и совпадает с видимым концом лески.
+* `ice-sounder.png`: прозрачный корпус прибора в инее с подставкой, без запечённого изображения экрана. LCD и его график выводятся программно.
+
+Старые фоновые атласы ниже оставлены как резерв. Погодные эффекты и механика рыбалки используют игровые данные, а не запечённые линии из концептов.
+
 ## lake.png
 
 Create one single 16:9 horizontal landscape 2x2 GAME BACKGROUND ATLAS, four equal full-bleed quadrants touching EXACTLY at x=50%, y=50%, NO borders, NO gaps, NO typography. High resolution 3072x1728 if possible. Each of the four widescreen rectangles depicts the same serene Russian Karelian forest lake from exactly the same vantage in a different season. Beautiful professional indie fishing game art direction: rich vibrant handcrafted PIXEL ART landscape, clean precise clusters of small square pixels, gorgeous light, hand-picked color ramps, atmospheric depth, tranquil cozy adventure. No players or characters or UI. Each quadrant must be individually usable as a full screen game.

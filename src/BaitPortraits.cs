@@ -65,7 +65,7 @@ partial class Game {
                 case "Балансиры": g.RotateTransform(-5f);BPBalancer(f);break;
                 case "Пилькеры": g.RotateTransform(-30f);BPPilker(f);break;
                 case "Мормышки": g.RotateTransform(-17f);BPJig(f);break;
-                case "Мушки": g.RotateTransform(-8f);BPFly(f);break;
+                case "Мушки": g.ScaleTransform(.88f,.88f);g.RotateTransform(-8f);BPFly(f);break;
                 case "Спиннербейты": case "Чаттербейты": BPWireLure(f);break;
                 case "Живцы": g.RotateTransform(-8f);BPFishBait(f);break;
                 case "Черви": BPWorm(f);break;

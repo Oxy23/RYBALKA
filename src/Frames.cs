@@ -45,6 +45,7 @@ partial class Game {
         if(disposing&&!IsDisposed){
             StopLoop();
             ReleaseSurface();
+            DisposeScenicAssets();
             if(background!=null)background.Dispose();
             if(dialogBase!=null)dialogBase.Dispose();
             if(referenceBackdrop!=null)referenceBackdrop.Dispose();

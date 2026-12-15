@@ -7,8 +7,8 @@ using System.Windows.Forms;
 
 partial class Game {
     const int SectorAtlasX=37,SectorAtlasY=134,SectorAtlasW=814,SectorAtlasH=498;
-    const int SectorUiInk=0x102126,SectorUiPanel=0x182d33,SectorUiLight=0xf5ebd2;
-    const int SectorUiMuted=0x9ab5ad,SectorUiAccent=0xe6cf85,SectorUiWater=0x74c9bc;
+    const int SectorUiInk=FieldInk,SectorUiPanel=FieldSlate,SectorUiLight=ReferenceText;
+    const int SectorUiMuted=ReferenceMuted,SectorUiAccent=ReferenceAccent,SectorUiWater=0x98ded0;
     sealed class SectorAtlasSpec {
         public readonly PointF[] Coast,Spots;
         public readonly PointF[][] Islands;
@@ -106,59 +106,86 @@ partial class Game {
         int water=Math.Max(0,Math.Min(sectorAtlases.Length-1,sectorPreviewWater));
         if(sectorMapCursor<0||sectorMapWater!=sectorPreviewWater)ResetSectorMapPreview();
         int candidate=sectorMapCursor;
-        using(var fill=new LinearGradientBrush(new Rectangle(0,0,1280,720),C(0x243b3d),C(0x0f2025),27f))
-            g.FillRectangle(fill,0,0,1280,720);
-        Box(0,0,1280,108,0x102125,235);
-        Box(36,105,1208,1,0x7d9e91,155);
-        Txt("АТЛАС ВОДОЁМОВ",38,29,13,SectorUiAccent,false,1);
-        Txt(places[water],36,65,41,SectorUiLight,false,1,730);
-        Txt("ВЫБОР СЕКТОРА  /  "+(water+1).ToString("00")+"  ·  10",1240-458,42,13,SectorUiMuted,false,1,260);
-        SectorUiButton(1085,29,156,43,"‹  К водоёмам",()=>CloseSectorMap(),false);
+        Box(0,0,1280,108,FieldInk,187);
+        Box(36,107,1208,1,ReferenceLine,173);
+        FieldIcon(FieldGlyph.Pin,45,33,ReferenceAccent,18);
+        Txt("АТЛАС ВОДОЁМОВ",63,32,14,SectorUiAccent);
+        Txt(places[water],36,68,31,SectorUiLight,false,1,703);
+        Txt(seasons[season]+"    /    Выбор сектора",921,51,16,ReferenceMuted,true,0,297);
+        FieldAction(1085,29,156,43,sectorMapReturn==4?"‹  К водоёмам":"‹  Назад",CloseSectorMap,false,15);
         if(sectorAtlasImage==null||sectorAtlasWater!=water){
             if(sectorAtlasImage!=null)sectorAtlasImage.Dispose();
             else Disposed+=(sender,args)=>{if(sectorAtlasImage!=null)sectorAtlasImage.Dispose();};
             sectorAtlasImage=BuildSectorAtlas(water);
+            ArrangeSectorLabels(water);
             sectorAtlasWater=water;
         }
-        Box(SectorAtlasX-1,SectorAtlasY-1,SectorAtlasW+2,SectorAtlasH+2,0x668c80,218);
-        g.DrawImage(sectorAtlasImage,SectorAtlasX,SectorAtlasY,SectorAtlasW,SectorAtlasH);
+        var view=g.Save();
+        using(var mask=FieldPath(SectorAtlasX,SectorAtlasY,SectorAtlasW,SectorAtlasH,13)){
+            try{
+                g.SetClip(mask,CombineMode.Intersect);
+                g.InterpolationMode=InterpolationMode.HighQualityBilinear;
+                g.DrawImage(sectorAtlasImage,SectorAtlasX,SectorAtlasY,SectorAtlasW,SectorAtlasH);
+            }finally{g.Restore(view);}
+        }
+        FieldPanel(SectorAtlasX,SectorAtlasY,SectorAtlasW,SectorAtlasH,FieldInk,0,13,0xacc5b8,123);
         SectorMapLegend();
+        var mode=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
         for(int i=0;i<5;i++)SectorAtlasPin(water,i,candidate);
+        g.SmoothingMode=mode;
         SectorMapDetails(water,candidate);
         Txt("Стрелки / 1–5   Сектор     •     Enter   Подтвердить     •     Esc   Назад",40,696,13,SectorUiMuted,false,0,818);
     }
-    void SectorUiButton(int x,int y,int w,int h,string text,Action act,bool main){
-        bool over=Over(x,y,w,h);
-        Box(x,y,w,h,main?0x88713e:0x557a71);
-        Box(x+1,y+1,w-2,h-2,main?(over?0xf9e6aa:SectorUiAccent):(over?0x3b605f:0x263e40));
-        Txt(text,x+w/2,y+h/2-1,main?19:15,main?0x202719:SectorUiLight,true,1,w-14);
-        Hit(x,y,w,h,act);
+    readonly Rectangle[] sectorLabelBounds=new Rectangle[5];
+    // Reserve room for all numbered pins and the map's landmark, then choose
+    // the closest available label position rather than painting over neighbours.
+    void ArrangeSectorLabels(int water){
+        var spec=sectorAtlases[water];
+        var used=new List<Rectangle>();
+        var interior=new Rectangle(7,7,SectorAtlasW-14,SectorAtlasH-14);
+        foreach(var p in spec.Spots)used.Add(new Rectangle((int)p.X-21,(int)p.Y-21,42,42));
+        used.Add(new Rectangle((int)spec.LandmarkAt.X-84,(int)spec.LandmarkAt.Y-15,168,53));
+        used.Add(new Rectangle(SectorAtlasW-170,SectorAtlasH-45,154,29));
+        for(int i=0;i<spec.Spots.Length;i++){
+            int x=(int)spec.Spots[i].X,y=(int)spec.Spots[i].Y;
+            int w=Math.Min(177,Math.Max(77,(int)g.MeasureString(SectorName(water,i),Face(13,1)).Width+21));
+            Rectangle best=Rectangle.Empty;
+            foreach(int offset in new[]{-13,-36,10,-55,29,-78,52}){
+                foreach(int anchor in new[]{x+26,x-26-w,x-w/2}){
+                    var next=new Rectangle(anchor,y+offset,w,26);
+                    if(!interior.Contains(next)||used.Exists(box=>next.IntersectsWith(box)))continue;
+                    best=next;break;
+                }
+                if(!best.IsEmpty)break;
+            }
+            if(best.IsEmpty)best=new Rectangle(Math.Max(8,Math.Min(SectorAtlasW-w-8,x+27)),y-13,w,26);
+            used.Add(Rectangle.Inflate(best,4,4));
+            best.Offset(SectorAtlasX,SectorAtlasY);
+            sectorLabelBounds[i]=best;
+        }
     }
     void SectorAtlasPin(int water,int index,int selected){
         var p=sectorAtlases[water].Spots[index];
         int x=SectorAtlasX+(int)p.X,y=SectorAtlasY+(int)p.Y;
         string label=SectorName(water,index);
-        int lw=Math.Min(177,Math.Max(77,(int)g.MeasureString(label,Face(13,1)).Width+19));
-        bool left=x>SectorAtlasX+SectorAtlasW-lw-42;
-        int tx=left?x-lw-23:x+23,ty=y-18-(index==2?10:0);
-        bool over=Over(x-18,y-18,36,36)||Over(tx,ty,lw,25);
+        Rectangle box=sectorLabelBounds[index];
+        bool over=Over(x-18,y-18,36,36)||Over(box.X,box.Y,box.Width,box.Height);
         bool on=index==selected;
-        int color=on?SectorUiAccent:over?0xcff4d7:SectorUiWater;
-        int port=left?tx+lw:tx;
+        int color=on?SectorUiAccent:over?ReferenceText:SectorUiWater;
+        int portX=Math.Max(box.Left+6,Math.Min(box.Right-6,x));
+        int portY=Math.Max(box.Top+6,Math.Min(box.Bottom-6,y));
         if(on){
-            Oval(x,y,79,79,color,38,true);
-            Oval(x,y,65,65,color,132,false,1.3f);
-            Oval(x,y,50,50,color,165,false,1.1f);
+            Oval(x,y,65,65,color,46,true);
+            Oval(x,y,52,52,color,169,false,1.3f);
         }
-        Line(x,y,port,ty+13,color,1.25f,230);
-        Oval(x,y,34,34,0x101f22,246,true);
+        Line(x,y,portX,portY,color,1.3f,225);
+        Oval(x,y,34,34,SectorUiInk,246,true);
         Oval(x,y,30,30,color,255,on,1.6f);
-        Txt((index+1).ToString(),x,y-1,16,on?0x283124:color,true);
-        Box(tx,ty,lw,25,on?0x302d22:SectorUiInk,241);
-        Box(left?tx+lw-2:tx,ty,2,25,color,240);
-        Txt(label,tx+lw/2,ty+12,13,on?0xf7e4a5:SectorUiLight,true,1,lw-10);
+        Txt((index+1).ToString(),x,y-1,16,on?FieldInk:color,true);
+        FieldPanel(box.X,box.Y,box.Width,box.Height,on?0x283327:SectorUiInk,244,6,color,on?224:97);
+        Txt(label,box.X+box.Width/2,box.Y+12,13,on?ReferenceAccent:SectorUiLight,true,1,box.Width-10);
         Hit(x-18,y-18,36,36,()=>SectorPreview(index));
-        Hit(tx,ty,lw,25,()=>SectorPreview(index));
+        Hit(box.X,box.Y,box.Width,box.Height,()=>SectorPreview(index));
     }
     void SectorMapLegend(){
         int y=652;
@@ -171,33 +198,27 @@ partial class Game {
     }
     void SectorMapDetails(int water,int index){
         const int x=878,w=367;
-        Box(x,133,w,540,0x5c7769,222);
-        Box(x+1,134,w-2,538,SectorUiPanel);
-        var bounds=new Rectangle(x+10,143,w-20,210);
+        FieldPanel(x,133,w,540,SectorUiPanel,228,13,0xc3cfcc,69);
+        var bounds=new Rectangle(x+9,142,w-18,207);
         var saved=g.Save();
-        try{
-            g.SetClip(bounds,CombineMode.Intersect);
-            DrawSectorPanorama(water,index,bounds);
-        }finally{g.Restore(saved);}
-        Fade(bounds.X,bounds.Y+bounds.Height-70,bounds.Width,70,0,198,0x111f20);
-        Txt("СЕКТОР "+(index+1).ToString("00")+" / 05",x+22,332,13,0xffe6a3,false,1,250);
-        Box(x+11,363,w-22,1,0x53786d);
-        SectorWrap(SectorName(water,index),x+21,376,w-42,28,31,2,SectorUiLight,1);
-        Txt(SectorDepthLabel(water,index),x+22,452,15,SectorUiAccent,false,1,w-42);
-        SectorWrap(SectorTip(water,index),x+22,478,w-44,15,20,3,SectorUiMuted,0);
-        int yy=550;
-        for(int i=0;i<5;i++){
-            int ix=i,xx=x+21+i*66;bool on=i==index;
-            bool over=Over(xx,yy,58,33);
-            Box(xx,yy,58,33,on?SectorUiAccent:0x55776d);
-            Box(xx+1,yy+1,56,31,on?0xd4bf78:over?0x3c5a58:0x263e3e);
-            Txt((i+1).ToString("00"),xx+29,yy+15,14,on?0x293628:SectorUiLight,true);
-            Hit(xx,yy,58,33,()=>SectorPreview(ix));
+        using(var mask=FieldPath(bounds.X,bounds.Y,bounds.Width,bounds.Height,8)){
+            try{
+                g.SetClip(mask,CombineMode.Intersect);
+                DrawSectorPanorama(water,index,bounds);
+                Fade(bounds.X,bounds.Y+bounds.Height-75,bounds.Width,75,0,194,FieldInk);
+            }finally{g.Restore(saved);}
         }
-        if(water==place&&index==waterSector)
-            Txt("Текущая стоянка",x+22,602,13,SectorUiWater,false,1,w-44);
-        else Txt("Смена места перенесёт на соседний участок",x+22,602,12,SectorUiMuted,false,0,w-44);
-        SectorUiButton(x+11,620,w-22,41,menu?"Выбрать сектор":"Ловить здесь",()=>ChooseSectorFromMap(index),true);
+        Txt("СЕКТОР "+(index+1).ToString("00")+" / 05",x+22,327,14,ReferenceText,false,1,250);
+        SectorWrap(SectorName(water,index),x+21,369,w-42,24,28,2,SectorUiLight,1);
+        Txt("Глубина   "+SectorDepthLabel(water,index),x+22,438,16,SectorUiAccent,false,1,w-42);
+        SectorWrap(SectorTip(water,index),x+22,466,w-44,15,20,3,SectorUiMuted,0);
+        for(int i=0;i<5;i++){
+            int ix=i;
+            FieldAction(x+21+i*66,542,58,34,(i+1).ToString("00"),()=>SectorPreview(ix),i==index,14);
+        }
+        bool here=water==place&&index==waterSector;
+        Txt(here?"Текущая стоянка":menu?"Здесь начнётся рыбалка":"Вы перейдёте на соседний участок",x+22,598,14,here?SectorUiAccent:SectorUiMuted,false,0,w-44);
+        FieldAction(x+20,620,w-40,41,menu?"Выбрать сектор":"Ловить здесь",()=>ChooseSectorFromMap(index),true,17);
     }
     void SectorWrap(string s,int x,int y,int max,int size,int gap,int lines,int color,int weight){
         string[] tokens=s.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
@@ -215,10 +236,11 @@ partial class Game {
 
     Bitmap BuildSectorAtlas(int water){
         const int W=SectorAtlasW,H=SectorAtlasH,GX=101,GY=63;
-        var atlas=new Bitmap(W,H,PixelFormat.Format32bppPArgb);
+        var atlas=new Bitmap(W*2,H*2,PixelFormat.Format32bppPArgb);
         SectorAtlasSpec spec=sectorAtlases[water];
         using(var map=Graphics.FromImage(atlas))
         using(var shore=new GraphicsPath(FillMode.Alternate)){
+            map.ScaleTransform(2,2);
             shore.AddClosedCurve(spec.Coast,water==6?.18f:.46f);
             foreach(PointF[] shape in spec.Islands)shore.AddClosedCurve(shape,.41f);
             using(var paper=new LinearGradientBrush(new Rectangle(0,0,W,H),C(0x485c49),C(0x253d37),40))
@@ -455,14 +477,14 @@ partial class Game {
             const int x=48,y=52;
             Oval(x,y,48,48,0x243a33,194,true);
             Oval(x,y,43,43,0xc4d0aa,160,false,1);
-            using(var gold=new SolidBrush(C(0xe9d196)))
+            using(var gold=new SolidBrush(C(ReferenceAccent)))
             using(var pale=new SolidBrush(C(0xb8d7ba,176))){
                 g.FillPolygon(gold,new[]{new Point(x,y-15),new Point(x-7,y+6),new Point(x,y+1),new Point(x+7,y+6)});
                 g.FillPolygon(pale,new[]{new Point(x,y+15),new Point(x-5,y+5),new Point(x,y+9),new Point(x+5,y+5)});
             }
-            Txt("С",x,y-32,12,0xf5e7be,true);
+            Txt("С",x,y-32,12,ReferenceText,true);
             Box(W-169,H-42,146,22,0x243b33,187);
-            Txt("КАРТА / "+(water+1).ToString("00"),W-97,H-31,12,0xe6d9aa,true);
+            Txt("КАРТА / "+(water+1).ToString("00"),W-97,H-31,12,ReferenceText,true);
             for(int j=0;j<4;j++)Box(24+j*18,H-26,18,3,j%2==0?0xd9d3a9:0x526653);
             for(int i=0;i<8;i++){
                 Box(75+i*94,1,1,7,0xc5cfa5,140);

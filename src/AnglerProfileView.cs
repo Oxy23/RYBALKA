@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 
 partial class Game {
     const int ProfilePageSize=10;
@@ -12,56 +14,69 @@ partial class Game {
 
     void ProfileView(){
         DialogFrame("Профиль рыболова");
-        Btn(686,74,201,43,"Сводка",()=>profileSpeciesView=false,!profileSpeciesView,18);
-        Btn(898,74,226,43,"Уловы по видам",()=>profileSpeciesView=true,profileSpeciesView,18);
+        FieldAction(737,74,164,43,"Сводка",()=>profileSpeciesView=false,!profileSpeciesView,16);
+        FieldAction(910,74,208,43,"Уловы по видам",()=>profileSpeciesView=true,profileSpeciesView,16);
         if(profileSpeciesView)ProfileSpeciesTable();else ProfileOverview();
     }
     void ProfileOverview(){
-        Card(96,151,1086,110,Ink,Blue);
         int level=AnglerLevel;
         long start=AnglerXPFor(level),next=AnglerXPFor(level+1);
-        Txt("УРОВЕНЬ",122,174,13,Ice);
-        Txt(level.ToString(),122,218,43,Gold);
-        Box(244,170,1,71,Blue);
-        Txt("Опыт     "+AnglerNumber(xp)+" XP",273,178,21,Light);
-        Txt("До уровня "+(level+1)+"   •   "+AnglerNumber(next-xp)+" XP",1025,178,17,Aqua,true,1,255);
-        Bar(273,204,880,(xp-start)/(double)(next-start),Aqua,14);
-        Txt(AnglerNumber(xp-start)+" / "+AnglerNumber(next-start)+" XP на этом уровне",273,235,14,Ice);
-        Txt(NextWaterHint(),797,235,14,Aqua,false,1,365);
+        double fraction=Clamp((xp-start)/(double)(next-start),0,1);
+        var mode=g.SmoothingMode;
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        Oval(154,205,85,85,ReferenceLine,227,false,4);
+        if(fraction>0)using(var pen=new Pen(C(ReferenceAccent),4))
+            g.DrawArc(pen,112,163,84,84,-90,(float)(fraction*360));
+        g.SmoothingMode=mode;
+        Txt(level.ToString(),154,195,30,ReferenceAccent,true,1,55);
+        Txt("уровень",154,221,13,ReferenceMuted,true);
+        Txt(AnglerNumber(xp)+" XP",235,177,23,ReferenceText);
+        Txt("До уровня "+(level+1)+"   ·   "+AnglerNumber(next-xp)+" XP",1015,178,16,ReferenceText,true,1,300);
+        FieldPanel(237,201,923,7,ReferenceLine,244,4);
+        int width=(int)Math.Round(fraction*923);
+        if(width>1)FieldPanel(237,201,width,7,ReferenceAccent,255,4);
+        Txt(AnglerNumber(xp-start)+" из "+AnglerNumber(next-start)+" XP на этом уровне",235,231,15,ReferenceMuted,false,0,410);
+        Txt(NextWaterHint(),795,231,15,ReferenceAccent,false,1,370);
 
-        ProfileMetric(96,"РЫБ ПОЙМАНО",AnglerNumber(total),Aqua);
-        ProfileMetric(370,"ВИДОВ В УЛОВЕ",counts.Count(n=>n>0)+" / "+CountFish,Ice);
-        ProfileMetric(644,"ЗОЛОТЫЕ ТРОФЕИ",AnglerNumber(profileGold.Sum()),Gold);
-        ProfileMetric(918,"СИНИЕ ТРОФЕИ",AnglerNumber(profileBlue.Sum()),TrophyBlue);
+        FieldPanel(96,271,1086,83,FieldSlate,218,11);
+        ProfileMetric(96,"Рыб поймано",AnglerNumber(total),ReferenceText);
+        ProfileMetric(367,"Видов в улове",counts.Count(n=>n>0)+" / "+CountFish,ReferenceText);
+        ProfileMetric(638,"Золотые трофеи",AnglerNumber(profileGold.Sum()),Gold);
+        ProfileMetric(909,"Синие трофеи",AnglerNumber(profileBlue.Sum()),TrophyBlue);
 
         int heavy=AnglerRecord(best,null),strong=AnglerRecord(profilePeak,profilePeakWeight);
-        ProfileRecordCard(96,heavy,"САМАЯ КРУПНАЯ",heavy<0?"":Weight(best[heavy]),"Личный рекорд по весу");
-        ProfileRecordCard(641,strong,"САМАЯ СИЛЬНАЯ",strong<0?"":AnglerForce(profilePeak[strong]),
-            strong<0?"Пик натяжения будет записан после вываживания":"Пик натяжения   •   Вес "+Weight(profilePeakWeight[strong]));
+        ProfileRecordCard(96,heavy,true,heavy<0?"":Weight(best[heavy]),"Личный рекорд по весу");
+        ProfileRecordCard(646,strong,false,strong<0?"":AnglerForce(profilePeak[strong]),
+            strong<0?"Измерьте пик натяжения при вываживании":"Пик натяжения   ·   Вес "+Weight(profilePeakWeight[strong]));
         Txt(AnglerPastCatches>0?
-            "Ранние уловы: "+AnglerNumber(AnglerPastCatches)+". Их количество и лучшие веса сохранены, но не цвета трофеев и сила.":
-            "В статистику попадают и проданные, и отпущенные рыбы.",640,626,15,Ice,true,1,1070);
+            "Ранние уловы: "+AnglerNumber(AnglerPastCatches)+". Количество и лучший вес сохранены, но сила и цвет трофея неизвестны.":
+            "В статистике учитываются и проданные, и отпущенные рыбы.",640,626,15,ReferenceMuted,true,0,1070);
     }
     void ProfileMetric(int x,string label,string value,int color){
-        Card(x,273,264,80,Ink,Blue);
-        Txt(label,x+15,294,13,Ice);
-        Txt(value,x+15,327,26,color);
+        if(x>96)Box(x,286,1,54,ReferenceLine,160);
+        Txt(label,x+23,296,15,ReferenceMuted,false,0,216);
+        Txt(value,x+23,326,25,color,false,1,215);
     }
-    void ProfileRecordCard(int x,int id,string label,string value,string explanation){
-        Card(x,366,541,228,Ink,Blue);
-        Txt(label,x+21,391,14,Aqua);
+    void ProfileRecordCard(int x,int id,bool heavy,string value,string explanation){
+        FieldPanel(x,371,536,222,FieldSlate,204,11);
+        Txt(heavy?"Самая крупная":"Самая сильная",x+22,397,17,ReferenceText);
         if(id<0){
-            Txt("Пока нет рекорда",x+270,480,23,Light,true);
-            Txt(explanation,x+270,516,15,Ice,true,1,485);
+            // A quiet placeholder, not a fictional fish or record.
+            using(var pen=new Pen(C(ReferenceLine),2)){
+                var mode=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
+                for(int i=0;i<2;i++)g.DrawBezier(pen,x+240,449+i*6,x+258,436+i*6,x+271,461+i*6,x+296,447+i*6);
+                g.SmoothingMode=mode;
+            }
+            Txt("Пока нет рекорда",x+268,493,21,ReferenceText,true);
+            Txt(explanation,x+268,526,15,ReferenceMuted,true,0,489);
             return;
         }
-        if(label=="САМАЯ КРУПНАЯ"&&Rank(id,best[id])!=CatchRank.Ordinary)
-            Cup(x+493,392,Rank(id,best[id]));
-        FishArt(id,x+138,482,228);
-        Txt(fish[id],x+264,455,25,Light,false,1,251);
-        Txt(value,x+264,495,31,Gold,false,1,252);
-        Txt(explanation,x+264,531,15,Ice,false,1,251);
-        Btn(x+263,553,250,27,"Подробнее об улове",()=>ProfileSelectSpecies(id),false,14);
+        if(heavy&&Rank(id,best[id])!=CatchRank.Ordinary)Cup(x+502,398,Rank(id,best[id]));
+        FishArt(id,x+134,490,228);
+        Txt(fish[id],x+261,448,21,ReferenceText,false,1,251);
+        Txt(value,x+261,485,28,ReferenceAccent,false,1,251);
+        Txt(explanation,x+261,518,15,ReferenceMuted,false,0,251);
+        FieldAction(x+261,544,250,33,"Подробнее об улове",()=>ProfileSelectSpecies(id),false,14);
     }
 
     int[] ProfileSpeciesIds(){
@@ -86,15 +101,15 @@ partial class Game {
         if(profileSpeciesView&&delta!=0)ProfileMovePage(delta>0?-1:1);
     }
     void ProfileSpeciesTable(){
-        Btn(96,151,171,36,profileOnlyCaught?"Пойманные виды":"Все виды",
+        FieldAction(96,151,171,36,profileOnlyCaught?"Пойманные виды":"Все виды",
             ()=>{profileOnlyCaught=!profileOnlyCaught;profileSpeciesPage=0;profileSelection=-1;},profileOnlyCaught,16);
         string sort=profileSort==1?"По весу рекорда":profileSort==2?"По названию":"По числу уловов";
-        Btn(277,151,205,36,sort,
+        FieldAction(277,151,205,36,sort,
             ()=>{profileSort=(profileSort+1)%3;profileSpeciesPage=0;profileSelection=-1;},false,16);
         int[] ids=ProfileSpeciesIds();
         Txt("Видов: "+ids.Length,510,169,16,Ice);
         if(ids.Length==0){
-            Card(96,205,1086,395,Ink,Blue);
+            FieldPanel(96,205,1086,395,FieldSlate,207,12);
             Txt("Пока нет уловов",640,361,26,Light,true);
             Txt("Вернитесь после первой рыбы или посмотрите список всех видов.",640,406,17,Ice,true);
             return;
@@ -112,37 +127,41 @@ partial class Game {
         for(int j=begin;j<end;j++){
             int sid=ids[j],row=j-begin,y=226+35*row;
             bool on=sid==profileSelection;
-            Tile(96,y,714,32,on?0x365e75:Over(96,y,714,32)?0x294e65:row%2==0?Ink:0x193b51,255,4);
-            if(on)Box(100,y+5,3,22,Gold);
-            Txt(fish[sid],112,y+15,16,on?Light:Ice,false,1,321);
-            Txt(AnglerNumber(counts[sid]),467,y+15,16,on?Light:Ice,true);
-            Txt(best[sid]>0?Weight(best[sid]):"—",602,y+15,16,RankColor(Rank(sid,best[sid])),true);
+            bool over=Over(96,y,714,32);
+            if(on||over||row%2==0)FieldPanel(96,y,714,32,on?0x344031:over?FieldRaised:FieldSlate,228,6);
+            if(on)Box(100,y+5,3,22,ReferenceAccent);
+            Txt(fish[sid],112,y+15,16,on?ReferenceAccent:ReferenceText,false,1,318);
+            Txt(AnglerNumber(counts[sid]),467,y+15,15,on?ReferenceText:ReferenceMuted,true,1,109);
+            Txt(best[sid]>0?Weight(best[sid]):"—",602,y+15,15,RankColor(Rank(sid,best[sid])),true,1,126);
             string marker=counts[sid]>profileTracked[sid]?"*":"";
-            Txt(profileGold[sid]+marker,709,y+15,16,Gold,true);
-            Txt(profileBlue[sid]+marker,777,y+15,16,TrophyBlue,true);
+            Txt(profileGold[sid]+marker,709,y+15,15,Gold,true,1,61);
+            Txt(profileBlue[sid]+marker,777,y+15,15,TrophyBlue,true,1,60);
             Hit(96,y,714,32,()=>profileSelection=sid);
         }
-        if(profileSpeciesPage>0)Btn(96,584,115,41,"Назад",()=>ProfileMovePage(-1),false,16);
-        if(profileSpeciesPage+1<pages)Btn(694,584,116,41,"Дальше",()=>ProfileMovePage(1),false,16);
+        if(profileSpeciesPage>0)FieldAction(96,584,115,41,"Назад",()=>ProfileMovePage(-1),false,16);
+        if(profileSpeciesPage+1<pages)FieldAction(694,584,116,41,"Дальше",()=>ProfileMovePage(1),false,16);
         Txt("Страница "+(profileSpeciesPage+1)+" / "+pages,454,604,16,Ice,true);
         if(AnglerPastCatches>0)Txt("* Ранние уловы не входят в счётчик трофеев.",114,647,14,Ice);
         ProfileSpeciesCard(profileSelection);
     }
     void ProfileSpeciesCard(int id){
-        Card(826,151,356,474,Ink,Blue);
-        Txt(fish[id],1004,178,24,Light,true,1,320);
+        FieldPanel(826,151,356,474,FieldSlate,217,12);
+        Txt(fish[id],1004,182,22,ReferenceText,true,1,320);
         FishArt(id,1004,269,225);
         if(best[id]>0&&Rank(id,best[id])!=CatchRank.Ordinary)Cup(1146,218,Rank(id,best[id]));
-        Txt("Поймано: "+AnglerNumber(counts[id]),850,354,18,Light);
-        Txt("Лучший вес: "+(counts[id]>0?Weight(best[id]):"—"),850,385,18,Light);
-        Txt("Пик натяжения: "+(profilePeak[id]>0?AnglerForce(profilePeak[id]):"нет замера"),850,414,16,Aqua);
-        Box(849,438,310,1,Blue);
+        Txt("Поймано",849,355,16,ReferenceMuted,false,0);
+        Txt("Лучший вес",849,385,16,ReferenceMuted,false,0);
+        Txt("Пик натяжения",849,415,16,ReferenceMuted,false,0);
+        Txt(AnglerNumber(counts[id]),1081,355,17,ReferenceText,true,1,151);
+        Txt(counts[id]>0?Weight(best[id]):"—",1081,385,17,ReferenceText,true,1,151);
+        Txt(profilePeak[id]>0?AnglerForce(profilePeak[id]):"Нет замера",1081,415,16,ReferenceAccent,true,1,151);
+        Box(849,438,310,1,ReferenceLine);
         Cup(859,462,CatchRank.Trophy);
-        Txt("Золотых: "+AnglerNumber(profileGold[id]),887,462,17,Gold);
-        Txt("от "+Weight(trophyAt[id]),1100,462,14,Ice,true,1,144);
+        Txt("Золотых: "+AnglerNumber(profileGold[id]),887,462,16,Gold,false,1,141);
+        Txt("от "+Weight(trophyAt[id]),1096,462,14,ReferenceMuted,true,0,125);
         Cup(859,496,CatchRank.Blue);
-        Txt("Синих: "+AnglerNumber(profileBlue[id]),887,496,17,TrophyBlue);
-        Txt("от "+Weight(blueAt[id]),1100,496,14,Ice,true,1,144);
+        Txt("Синих: "+AnglerNumber(profileBlue[id]),887,496,16,TrophyBlue,false,1,141);
+        Txt("от "+Weight(blueAt[id]),1096,496,14,ReferenceMuted,true,0,125);
         if(counts[id]>profileTracked[id]){
             Txt("Ранние уловы: "+AnglerNumber(counts[id]-profileTracked[id]),850,540,15,Ice);
             Txt("Цвет трофея не записывался",850,564,15,Ice);

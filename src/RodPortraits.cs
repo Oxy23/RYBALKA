@@ -41,6 +41,9 @@ partial class Game {
                 (h-3)/(span*Math.Sin(theta)+depth*Math.Cos(theta)));
             g.ScaleTransform(scale,scale);
             g.RotateTransform(tilt);
+            // The extended ice grip is 43 units behind the reel centre.
+            // Re-centre this profile along its blank so the butt clears the edge.
+            if(slot==4&&split==3)g.TranslateTransform(16,0);
             g.SmoothingMode=SmoothingMode.AntiAlias;
             if(slot==4)IceRod(level,split,grip,seat,taper,guide,flex,blank,accent,steel);
             else LongRod(slot,level,split,grip,seat,taper,guide,flex,blank,accent,steel,h>w*.66f);
@@ -242,13 +245,15 @@ partial class Game {
         try{
             g.SetClip(new Rectangle(x,y,w,h),CombineMode.Intersect);
             g.TranslateTransform(x+w*.51f,y+h*.53f);
-            float scale=Math.Min(w/107f,h/88f);
+            int type=spoolShapes[id];
+            bool boxed=type==3||type==5||type==7;
+            float scale=Math.Min(w/107f,h/(boxed?99f:88f));
             g.ScaleTransform(scale,scale);g.RotateTransform(-17+(id*11%31));
             g.SmoothingMode=SmoothingMode.AntiAlias;
-            int type=spoolShapes[id],line=spoolPalette[id],kind=LineKind(id),spokes=id%6+3;
+            int line=spoolPalette[id],kind=LineKind(id),spokes=id%6+3;
             int casing=PortraitBlend(line,kind==1?0xddd8c2:kind==2?0x31383e:0xcbc5a5,.61);
             double half=type==1?29:type==4?36:type==7?24:31+(id%5),high=type==0?7:type==2?21:type==5?13:10;
-            if(type==3||type==5||type==7){
+            if(boxed){
                 int shape=type==3?1:type==5?3:5;
                 ProductPolygon(casing,new PointF(-38,-26),new PointF(-31,-39),new PointF(35,-39),
                     new PointF(43,-30),new PointF(42,33),new PointF(-39,34));
@@ -276,7 +281,7 @@ partial class Game {
                 Oval(0,0,75,47,0x7a7764,255,false,2);
             }
             SpoolCore(id,line,casing,half,high,spokes,type);
-            if(type==3||type==5||type==7)Line(-29,-26,20,-28,0xf7eedd,1.5f,183);
+            if(boxed)Line(-29,-26,20,-28,0xf7eedd,1.5f,183);
         }finally{g.Restore(saved);}
     }
     void SpoolCore(int id,int fiber,int casing,double half,double high,int spokes,int type){

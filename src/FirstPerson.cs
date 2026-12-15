@@ -31,58 +31,31 @@ partial class Game {
             return;
         }
         bool fight=state==Play.Fight;
-        double fx=fight?fishX:CloseIce?610:state==Play.Ready||state==Play.Charge?ax:px;
-        double fy=fight?fishY:CloseIce?481:state==Play.Ready||state==Play.Charge?ay:py;
-        int rx=CloseIce?215:1025,ry=739;
-        int tx=CloseIce?(int)(573+(handX-640)*.46):(int)(592+(handX-640)*.76);
-        int ty=CloseIce?(int)(288+(handY-360)*.38):(int)(260+(handY-360)*.56);
-        if(state==Play.Charge){ty-=(int)(power*133);tx+=(int)(power*186);}
-        if(twitched<.42)ty-=(int)(95*Math.Sin(Math.PI*twitched/.42));
-
-        if(fight){ty-=78;tx+=(int)(sideVelocity*.06*rodFlex);}
-        ty=(int)Clamp(ty+Math.Sin(clock*2)*4,83,510);
-        int bend=(int)(fight?9+rodFlex*66:15);
-        double bendForce=fight?rodFlex:UsesFloat?0:TakeForce;
-        double tipDrop=bendForce*Clamp(fy-ty,65,CloseIce?122:146);
-        double tipShift=Clamp(fx-tx,-86,86)*bendForce*.74;
-        if(fight){
-            tipShift=(Clamp((fx-tx)*.65,-202,202)+Clamp(sideVelocity*.16,-36,36))*rodFlex;
-            tipDrop=Clamp(fy-ty,48,CloseIce?163:194)*rodFlex;
-        }
-        PointF prev=new PointF(rx,ry);
-        for(int j=1;j<=32;j++){
-            double t=j/32.0;
-            double flex=fight?t*t*t:t*t*t*t;
-            PointF pt=new PointF((float)(rx+(tx-rx)*t+tipShift*flex),(float)(ry+(ty-ry)*t-4*t*(1-t)*bend+tipDrop*flex));
-            float d=(float)(17-14*t);
-            Line(prev.X,prev.Y,pt.X,pt.Y,0x081326,d+3);
-            Line(prev.X,prev.Y,pt.X,pt.Y,j%7==0?tierColor[GearTier(RodSlot,RodTier)]:0x354459,d);
-            Line(prev.X-1,prev.Y,pt.X-1,pt.Y,0xb7e6ea,1);
-            if(j%7==0||j==32){
-                float sz=(float)(17-10*t);
-                Oval(pt.X+(CloseIce?1:-1)*sz*.6,pt.Y+3,sz,sz,Ink,255,false,3);
-                Oval(pt.X+(CloseIce?1:-1)*sz*.6,pt.Y+3,sz,sz,Ice,217,false,1);
-            }
-            prev=pt;
-        }
-        tx=(int)prev.X;ty=(int)prev.Y;
+        bool onIce=CloseIce;
+        double fx=fight?fishX:onIce?IceHoleViewX:state==Play.Ready||state==Play.Charge?ax:px;
+        double fy=fight?fishY+(onIce?IceHoleViewY-481:0):onIce?IceHoleViewY:state==Play.Ready||state==Play.Charge?ay:py;
+        WristPose wrist=ScenicWrist(onIce,fight);
+        double bendForce=fight?rodFlex:(UsesFloat?0:TakeForce);
+        if(onIce&&!fight)bendForce=Math.Max(bendForce,.13+Math.Max(0,handLift)*.13);
+        PointF[] guides=DrawScenicBlank(wrist,onIce,bendForce,fx,fy,fight);
+        DrawScenicGrip(wrist,onIce);
+        PointF tip=guides[guides.Length-1];
+        float tx=tip.X,ty=tip.Y;
         if(state==Play.Ready||state==Play.Charge){
             if(state==Play.Charge){
-                for(int i=1;i<23;i++){
-                    double t=i/23.0;
-                    Oval(tx+(ax-tx)*t,ty+(ay-ty)*t-(lowCast?50:135)*t*(1-t)*4,6,6,Light,217,true);
+                for(int i=1;i<20;i++){
+                    double t=i/20.0;
+                    Oval(tx+(ax-tx)*t,ty+(ay-ty)*t-(lowCast?46:123)*t*(1-t)*4,3.8,3.8,0xf2f5cf,(int)(85+84*t),true);
                 }
             }
-            fx=tx+8*Math.Sin(clock*2);fy=ty+94;
+            fx=tx+8*Math.Sin(clock*2);fy=ty+87;
         }else if(state==Play.Air){
-            double t=elapsed/(lowCast?.38:.6);fx=tx+(px-tx)*t;fy=ty+(py-ty)*t-(lowCast?50:135)*Math.Sin(t*Math.PI);
+            double t=Clamp(elapsed/(lowCast?.38:.6),0,1);
+            fx=tx+(px-tx)*t;fy=ty+(py-ty)*t-(lowCast?50:135)*Math.Sin(t*Math.PI);
         }
-        if(CloseIce&&!fight)fx+=sidePull*80+(MetalIce?across*24:0);
-        double sag=fight?Clamp(1-lineForce/.13,0,1)*56:(1-bendForce)*(FishingNow?Math.Min(31,Math.Abs(tx-fx)*.092):0);
-        using(var under=new Pen(C(Ink,117),3))
-        using(var line=new Pen(C(Light,234),1.35f)){
-            foreach(var pen in new[]{under,line})g.DrawBezier(pen,tx,ty,tx+(float)(fx-tx)*.29f,ty+(float)(fy-ty)*.37f+(float)sag,tx+(float)(fx-tx)*.67f,ty+(float)(fy-ty)*.79f+(float)sag,(float)fx,(float)fy);
-        }
+        if(onIce&&!fight)fx+=Clamp(sidePull*14+(MetalIce?across*4:0),-32,32);
+        double sag=fight?Clamp(1-lineForce/.13,0,1)*46:(1-bendForce)*(FishingNow?Math.Min(31,Math.Abs(tx-fx)*.092):0);
+        DrawLineToWater(tip,fx,fy,sag,onIce);
         if(fight){
             double splash=Clamp(RunIntensity*stamina,0,1.3);
             double size=Clamp(52+Math.Sqrt(mass)*23,54,151);
@@ -107,11 +80,8 @@ partial class Game {
                 g.Restore(snap);
             }
         }else if(CloseIce){
-            Oval(fx,fy,35+10*Math.Sin(clock*3),12,Ice,130);
-            if(upgrades[4]>0&&IceJig){
-                using(var p=new Pen(C(0x18202d),6))g.DrawBezier(p,1080,129,899,24,847,432,746,460);
-                Oval(746,464,48,25,Ink,255,true);Oval(746,458,41,20,0xff6a38,255,true);Oval(746,453,19,11,Ink,255,true);
-            }
+            double wave=(clock*.73)%1;
+            Oval(fx,fy+2,11+wave*26,3+wave*6,0xc3e6ee,(int)(64*(1-wave)),false,1);
         }else{
             int x=(int)fx,y=(int)fy;
             if(FishingNow&&!UsesFloat)Oval(x,y,45+Math.Sin(clock*4)*15+TakeForce*38,10,Light,197);

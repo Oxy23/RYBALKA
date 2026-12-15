@@ -7,7 +7,7 @@ partial class Game {
     double tipY,tipX,course,rest,agitation,signal,controlSpeed,fishAcross,closeTime;
     double vibPulse;
     double[] returnLog=new double[145],fishPower=new double[145];
-    bool descending,showStroke=true;
+    bool descending,showStroke;
     int LureGrade {get{return equipped[Balance?9:10];}}
     // Legacy bait IDs represent the equipped shop jig. Explicit catalogue
     // selections are complete lures, not an extra weight on that jig.
@@ -175,19 +175,5 @@ partial class Game {
                 Take(1.85);
             }else{echoStage=3;echoAge=0;refusals++;}
         }
-    }
-    void StrokePanel(){
-        int y=upgrades[4]>0&&sonarOn?423:341;
-        Tile(22,y,262,142,Ink,235);
-        string label=descending?"Погружение":rest>.15?"Пауза  "+N(rest)+" с":
-            VibIce?(vibPulse>.16&&vSpeed<-.09?"Подъём • вибрация":vSpeed>.075?"Ровный спуск":vSpeed<-.14?"Подъём":"Под лункой"):
-            vSpeed<-.14?"Подъём":Balance?(across*hSpeed<0?"Возврат":"Уход в сторону"):"Осыпание";
-        Txt(label,39,y+21,18,Gold);
-        Txt("V",256,y+21,14,Ice,true);
-        Txt("Взмах",39,y+50,15,Ice);Txt((int)Math.Round(strokeSize*100)+" см",206,y+50,16,Light,true);
-        Txt("Пик скорости",39,y+76,15,Ice);Txt(N(strokePeak)+" м/с",206,y+76,16,Light,true);
-        Txt("Смещение",39,y+102,15,Ice);Txt((int)Math.Round(across*100)+" см",206,y+102,16,Light,true);
-        Box(42,y+125,222,2,Blue);Box(152,y+120,2,12,Ice);
-        Oval(153+108*Clamp(across/1.2,-1,1),y+126,9,9,Aqua,255,true);
     }
 }

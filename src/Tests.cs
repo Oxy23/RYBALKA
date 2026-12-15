@@ -144,6 +144,7 @@ partial class Game{
             report.AppendLine("mouse aiming / reeling / twitch / strike / depth OK");
             BalanceTests(report);
             using(var ice=new Game(true))ice.BalanceEchoTests(report);
+            using(var sonarConcept=new Game(true))sonarConcept.SounderDisplayTests(report);
             using(var zanderTest=new Game(true))zanderTest.ZanderOnIceTests(report);
             using(var vibMotion=new Game(true))vibMotion.VibMotionTests(report);
             using(var echo=new Game(true))echo.BottomEchoTests(report);
@@ -161,6 +162,8 @@ partial class Game{
             using(var travel=new Game(true))travel.SectorTravelTests(report);
             using(var landscapes=new Game(true))landscapes.LandscapeTests(report);
             using(var rods=new Game(true))rods.MultipleRodTests(report);
+            using(var cinematic=new Game(true))cinematic.CinematicVisualTests(report);
+            using(var hud=new Game(true))hud.CinematicHudTests(report);
             using(var progression=new Game(true))progression.ProgressionTests(report);
             DisplayTests(report);
             TrophyTests(report);

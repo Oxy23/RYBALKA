@@ -2,6 +2,7 @@
 partial class Game {
     double handX=640,handY=390,handLift,sidePull,twitched=2,sideSpeed,raiseSpeed,wiggle,rodOrigin;
     void MoveRod(double dt){
+        StepScenicReel(dt);
         if(twitched<1)twitched+=dt;
         double dx=handX,dy=handY;
         if(mx>=0&&my>=0&&mx<1280&&my<720){

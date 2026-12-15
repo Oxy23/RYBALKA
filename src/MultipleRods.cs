@@ -191,26 +191,67 @@ partial class Game {
         }
     }
 
+    void HudRodGlyph(int x,int y,int c,int m){
+        // A cork handle, reel, blank, guides and a slightly bowed tip. Different
+        // pole and feeder silhouettes let a player identify a stand at a glance.
+        Line(x-22,y+15,x-12,y+7,c,4.2f);
+        Line(x-12,y+7,x+12,y-10,c,1.9f);
+        Line(x+12,y-10,x+21,y-15,c,1.25f);
+        Line(x+21,y-15,x+24,y-15,c,1);
+        Line(x-3,y+1,x+1,y+7,c,1.9f);
+        Oval(x+2,y+7,6.2,6.2,c,255,true);
+        Line(x+3,y+6,x+7,y+3,c,1.65f);
+        Line(x+7,y+2,x+9,y+5,c,1.65f);
+        if(m==0||m==5){
+            Line(x+24,y-15,x+24,y-5,c,.75f,211);
+            Oval(x+24,y-4,2.4,5.5,c,236,true);
+        }else if(m==1||m==10){
+            Line(x+24,y-15,x+24,y-7,c,.8f,210);
+            Line(x+22,y-6,x+26,y-6,c,2.6f);
+        }
+    }
+    const int RackLeft=1138,RackTop=505,RackWidth=126,RackRow=54;
+    bool OverRodRack{get{return Over(RackLeft,RackTop,RackWidth,RackRow*RodStationCount)&&RodStationsRelevant;}}
     void DrawRodStations(){
         if(!RodStationsRelevant)return;
-        Card(22,421,262,118);
-        Txt("УДОЧКИ НА ПОДСТАВКАХ",35,438,13,Ice);
+        // The key label, glyph and light all select the same rod. Dragging a
+        // charged cast is still allowed to aim at the water behind the rack.
+        const int x=RackLeft,y=RackTop,w=RackWidth,rh=RackRow;
+        Glass(x,y,w,rh*3,17,HudGraphite,210,HudWhite,65);
         for(int i=0;i<RodStationCount;i++){
             int index=i;
             bool active=i==rodStationIndex;
             RodStationFrame f=rodStations[i];
             Play stage=active?state:f==null?Play.Ready:f.Stage;
+            int m=active?method:f!=null?f.Method:LoanerStationMethod();
             bool biting=stage==Play.Bite,wet=stage==Play.Wait||biting;
-            string label=biting?"Поклёвка":stage==Play.Fight?"Рыба на крючке":stage==Play.Result?"Улов":
-                wet?"Заброшена":stage==Play.Air||stage==Play.Charge?"Заброс":i==0?"Своя снасть":"Снасть базы";
-            int x=35+82*i,y=452;
-            int color=biting?0xf9ac56:active?Gold:wet?0x355e67:Blue;
-            Tile(x,y,77,66,color,245,5);
-            Txt("F"+(5+i),x+38,y+16,16,active||biting?Ink:Light,true);
-            Txt(label,x+38,y+38,11,active||biting?Ink:Ice,true,1,71);
-            if(active)Txt("В руках",x+38,y+54,11,Ink,true);
-            else if(biting&&f!=null)Bar(x+9,y+52,60,1-f.Elapsed/Math.Max(.01,f.BiteTime),Red,8);
-            Hit(x,y,77,66,()=>SelectRodStation(index));
+            int top=y+i*rh,cy=top+rh/2;
+            bool hover=Over(x,top,w,rh)&&!held;
+            if(i>0)Line(x+12,top,x+w-12,top,HudWhite,.9f,53);
+            if(hover)Glass(x+6,top+3,w-12,rh-6,9,0xffffff,31);
+            if(active)Glass(x+3,cy-15,4,30,2,HudLime,255);
+            int tint=active||hover?HudWhite:0xd9dddd;
+            Txt("F"+(5+i),x+23,cy,17,tint,true,active?1:0);
+            HudRodGlyph(x+69,cy-1,active?0xd4d8d7:0xafb6b7,m);
+            if(biting){
+                double remaining=1-(active?elapsed:f.Elapsed)/Math.Max(.01,active?biteTime:f.BiteTime);
+                Oval(x+107,cy,19,19,HudAmber,(int)(65+31*Math.Sin(clock*12)),true);
+                Oval(x+107,cy,12,12,HudAmber,255,true);
+                using(var arc=new System.Drawing.Pen(C(HudAmber,226),1.25f))
+                    g.DrawArc(arc,x+97,cy-10,20,20,-90,(float)(359*Clamp(remaining,0,1)));
+            }else if(wet){
+                Oval(x+107,cy,11,11,0xd3ddd8,214,false,1.5f);
+                Oval(x+107,cy,4,4,HudWhite,196,true);
+            }else Oval(x+107,cy,11.5,11.5,stage==Play.Fight?HudLime:0x858d90,211,true);
+            Hit(x,top,w,rh,()=>SelectRodStation(index));
+            if(hover){
+                string title=(i==0?"Своя снасть":"Снасть базы")+"  ·  "+(m<0?"Недоступна":gear[m]);
+                string status=biting?active?"Клюёт · ПКМ":"Клюёт · переключитесь":stage==Play.Fight?"На крючке":stage==Play.Air||stage==Play.Charge?"Заброс":
+                    wet?"В воде":active?"В руках":"На подставке";
+                Glass(993,435,271,62,12,HudGraphite,225,HudWhite,38);
+                Txt(title,1007,453,15,HudWhite,false,1,244);
+                Txt(status,1007,479,14,biting?HudAmber:HudLime,false,1,243);
+            }
         }
     }
     void DrawParkedRods(){
@@ -218,17 +259,26 @@ partial class Game {
         for(int i=0;i<RodStationCount;i++){
             RodStationFrame f=rodStations[i];
             if(i==rodStationIndex||f==null||!f.Wet||f.Water!=place||f.Season!=season)continue;
-            int x=(int)f.X,y=(int)f.Y,root=512+126*i;
+            int x=(int)f.X,y=(int)f.Y,root=394+179*i;
             bool biting=f.Stage==Play.Bite;
-            double pulse=biting?2.5*Math.Sin(clock*17+i):0;
-            int tint=biting?0xffab62:0xc2d6d6;
-            // Each physical outfit rests at a different point on the bank.
-            Line(root-15,665,root+9,609+pulse,0x151c20,5,220);
-            Line(root-10,661,root+10,609+pulse,tint,2,238);
-            Line(root+9,609+pulse,x,y,tint,1,105);
-            Oval(x,y,biting?26:12,biting?10:5,tint,biting?227:182,false,1.3f);
-            Tile(x-17,y-25,35,17,biting?0x935232:Ink,226,4);
-            Txt("F"+(5+i),x,y-17,11,Light,true);
+            double pulse=biting?3.5*Math.Sin(clock*17+i):0;
+            int tint=biting?HudAmber:0xd2deda;
+            double tipX=root+Clamp((x-root)*.43,-156,156),tipY=580+pulse-.15*(540-y);
+            // Each parked blank has its own cork grip, metal rest, line and water mark.
+            double middleX=(root+tipX)*.5,middleY=(725+tipY)*.5;
+            Line(root,728,middleX,middleY,0x151d1d,6.1f);
+            Line(root-1,728,middleX-1,middleY,0x7f8882,1.1f);
+            Line(middleX,middleY,tipX,tipY,0x1c2424,3);
+            Line(middleX-1,middleY,tipX-1,tipY,tint,.8f,190);
+            Line(root,728,root+(tipX-root)*.2,728+(tipY-728)*.2,0xa07448,8.5f);
+            Line(root-2,728,root+(tipX-root)*.2-2,728+(tipY-728)*.2,0xd0ab70,2.8f);
+            Line(middleX,middleY+5,middleX,730,0x152125,3);
+            Line(middleX-8,middleY-6,middleX,middleY+5,0x162226,3);
+            Line(middleX+8,middleY-6,middleX,middleY+5,0x162226,3);
+            Line(tipX,tipY,x,y,tint,.9f,166);
+            Oval(x,y,biting?29:15,biting?10:5,tint,biting?236:162,false,1.15f);
+            Glass(x-15,y-28,30,18,6,biting?HudAmber:HudGraphite,biting?245:182);
+            Txt("F"+(5+i),x,y-19,12,biting?Ink:HudWhite,true);
         }
     }
 }

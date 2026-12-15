@@ -7,6 +7,7 @@ partial class Game {
     readonly Bitmap[] panoramaAtlases=new Bitmap[5];
     readonly Bitmap[] hdPanoramas=new Bitmap[10];
     Bitmap icePanorama;
+    readonly Bitmap[] frozenWaters=new Bitmap[9];
     static readonly double[] viewingPositions={.08,.29,.51,.73,.96};
     static readonly ColorMatrix springGrade=new ColorMatrix(new[]{
         new[]{.94f,0f,0f,0f,0f},new[]{0f,1.02f,0f,0f,0f},new[]{0f,0f,1.055f,0f,0f},
@@ -28,6 +29,13 @@ partial class Game {
         for(int i=0;i<hdPanoramas.Length;i++)hdPanoramas[i]=SceneResource("water-hd-"+i+".jpg");
         for(int i=0;i<panoramaAtlases.Length;i++)panoramaAtlases[i]=SceneResource("water-panorama-"+i+".jpg");
         icePanorama=SceneResource("water-winter.jpg");
+        var revisedLake=SceneResource("water-cinema-0.jpg");
+        if(revisedLake!=null){
+            if(hdPanoramas[0]!=null)hdPanoramas[0].Dispose();
+            hdPanoramas[0]=revisedLake;
+        }
+        for(int i=0;i<frozenWaters.Length;i++)frozenWaters[i]=SceneResource("water-frozen-"+i+".jpg");
+        LoadCinematicGear();
     }
     Bitmap OldWaterArt(int id){
         if(scenes[id]==null)scenes[id]=SceneResource(id==0?"lake.png":"scene"+id+".png");
@@ -79,6 +87,10 @@ partial class Game {
     }
     void DrawBiomePanorama(int water,int sector,int timeOfYear,Rectangle dest){
         if(dest.Width<=0||dest.Height<=0)return;
+        if(timeOfYear==3&&water>=0&&water<frozenWaters.Length&&frozenWaters[water]!=null){
+            DrawSnowyWater(frozenWaters[water],sector,dest,false);
+            return;
+        }
         Rectangle piece;bool hd;
         Bitmap wall=WaterLandscape(water,out piece,out hd);
         if(wall==null){
@@ -124,33 +136,63 @@ partial class Game {
                 new Rectangle(src.X,sy,src.Width,Math.Max(1,src.Bottom-sy)),GraphicsUnit.Pixel);
         }
     }
-    void DrawWinterClose(int water,int sector,Rectangle b){
-        Rectangle cell;bool hd;
-        var wall=WaterLandscape(water,out cell,out hd);
-        if(icePanorama==null||wall==null){
-            g.DrawImage(iceArt,b);return;
+    void DrawSnowyWater(Bitmap winter,int sector,Rectangle dest,bool near){
+        Rectangle margin=new Rectangle(3,3,winter.Width-6,winter.Height-6);
+        Rectangle crop=HdViewCrop(margin,dest,sector);
+        if(near){
+            // Preserve the real horizon when moving from the map down to the
+            // hole; a small push-in is enough for the photographic foreground.
+            int dx=(int)Math.Round(crop.Width*.021),dy=(int)Math.Round(crop.Height*.021);
+            crop.Inflate(-dx,-dy);
         }
-        GradePanorama(wall,hd?HdViewCrop(cell,b,sector):PanoramaCrop(cell,b,sector),b,winterGrade);
-        IceSurface(b,sector,true);
-        var state0=g.Save();
+        GradePanorama(winter,crop,dest,null);
+    }
+    void DrawWinterClose(int water,int sector,Rectangle b){
+        Bitmap winter=water>=0&&water<frozenWaters.Length?frozenWaters[water]:null;
+        if(winter!=null)DrawSnowyWater(winter,sector,b,true);
+        else{
+            Rectangle cell;bool hd;
+            var wall=WaterLandscape(water,out cell,out hd);
+            if(icePanorama==null||wall==null)g.DrawImage(iceArt,b);
+            else{
+                GradePanorama(wall,hd?HdViewCrop(cell,b,sector):PanoramaCrop(cell,b,sector),b,winterGrade);
+                IceSurface(b,sector,true);
+            }
+        }
+        var snap=g.Save();
         g.TranslateTransform(b.X,b.Y);
         g.ScaleTransform(b.Width/1280f,b.Height/720f);
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        int x=610,y=481;
-        for(int i=0;i<27;i++){
-            double a=i*6.28318530718/27,rx=90+5*Math.Sin(i*2.7),ry=34+4*Math.Sin(i*1.65);
-            int dot=5+(i*7)%13;
-            Oval(x+Math.Cos(a)*rx,y+Math.Sin(a)*ry,dot,dot*.42,i%3==0?0xc0d4df:0xe9f4f4,180,true);
+        int x=IceHoleViewX,y=IceHoleViewY;
+        if(crushedIce!=null){
+            // The ring is a distinct, transparent foreground asset. Height
+            // and feather keep the same oblique perspective as the ice plate.
+            g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+            float w=367,h=w*crushedIce.Height/crushedIce.Width;
+            g.DrawImage(crushedIce,new RectangleF(x-w*.50f,y-h*.47f,w,h));
+        }else{
+            Oval(x+4,y+2,170,64,0x7094a8,180,true);
+            Oval(x,y-2,158,58,0xb4dae6,244,true);
+            using(var waterBrush=new LinearGradientBrush(new Rectangle(x-76,y-31,152,55),C(0x132937),C(0x2d687e),90f))
+                g.FillEllipse(waterBrush,x-68,y-26,137,44);
+            using(var nearRim=new Pen(C(0xe4f7f5,227),3.7f))
+                g.DrawArc(nearRim,x-77,y-31,154,56,4,162);
         }
-        Oval(x+4,y+2,170,64,0x7094a8,180,true);
-        Oval(x,y-2,158,58,0xb4dae6,244,true);
-        Oval(x,y-3,148,52,0x4c778a,243,true);
-        using(var waterBrush=new LinearGradientBrush(new Rectangle(x-76,y-31,152,55),C(0x132937),C(0x2d687e),90f))
-            g.FillEllipse(waterBrush,x-68,y-26,137,44);
-        using(var nearRim=new Pen(C(0xe4f7f5,227),3.7f))
-            g.DrawArc(nearRim,x-77,y-31,154,56,4,162);
-        using(var underRim=new Pen(C(0x5ca7bd,188),2.2f))
-            g.DrawArc(underRim,x-65,y-22,130,39,12,134);
-        g.Restore(state0);
+        g.Restore(snap);
+    }
+    void DisposeScenicAssets(){
+        foreach(var p in hdPanoramas)if(p!=null)p.Dispose();
+        foreach(var p in panoramaAtlases)if(p!=null)p.Dispose();
+        foreach(var p in frozenWaters)if(p!=null)p.Dispose();
+        foreach(var p in scenes)if(p!=null)p.Dispose();
+        foreach(var p in fishes)if(p!=null)p.Dispose();
+        if(iceArt!=null)iceArt.Dispose();
+        if(icePanorama!=null)icePanorama.Dispose();
+        if(bareGrip!=null)bareGrip.Dispose();
+        if(glovedGrip!=null)glovedGrip.Dispose();
+        if(crushedIce!=null)crushedIce.Dispose();
+        if(reelingHand!=null)reelingHand.Dispose();
+        if(bareCrank!=null)bareCrank.Dispose();
+        if(iceReelDisk!=null)iceReelDisk.Dispose();
     }
 }

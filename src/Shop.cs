@@ -13,13 +13,13 @@ partial class Game{
     double shopOffset;
     const int ShopPageSize=8,MaxLineOrder=99;
     const int ShopGridX=274,ShopGridY=153,ShopGridCols=6,ShopCardW=148,ShopCardH=215,ShopColStep=164,ShopRowStep=231;
-    const int StoreText=0xeeeae6,StoreMuted=0xbeb9b1,StoreAccent=0xc4cd65,StoreRule=0xcec9bf,StoreLocked=0xe9b38d;
+    const int StoreText=ReferenceText,StoreMuted=ReferenceMuted,StoreAccent=ReferenceAccent,StoreRule=ReferenceLine,StoreLocked=0xd6c6b0;
     readonly List<int> shopCart=new List<int>();
     readonly Dictionary<int,int> shopLineQty=new Dictionary<int,int>();
 
     static readonly string[] shopDepartments={"Все","Новое","Удилища","Катушки","Крючки","Леска","Приманки","Оснастка","Аксессуары","Морские снасти"};
-    static readonly int[] shopDeptPositions={325,365,413,466,518,564,617,676,740,829};
-    static readonly int[] shopDeptSizes={30,43,54,51,48,38,58,53,70,97};
+    static readonly int[] shopDeptPositions={278,332,398,466,525,579,644,724,812,925};
+    static readonly int[] shopDeptSizes={48,54,73,61,55,47,78,75,97,118};
     static readonly int[] shopDeptKeys={-1,-2,0,1,3,2,4,5,6,7};
     static readonly int[][] shopDeptTypes={
         new[]{0,1,2,3,4,5},new[]{7},new[]{LineSlot},new[]{8},new[]{9,10},new[]{8,9,10},new[]{11,12},new[]{5}
@@ -192,11 +192,43 @@ partial class Game{
         return true;
     }
     void StoreButton(int x,int y,int w,int h,string label,Action action,bool accent=false){
-        bool over=Over(x,y,w,h);
-        Box(x,y,w,h,accent?(over?0xcad875:0xb4bf60):over?0x5d5a50:0x45443e);
-        Box(x,y+h-1,w,1,accent?0xd4db93:0x858174);
-        Txt(label,x+w/2,y+h/2,14,accent?0x202218:StoreText,true,1,w-9);
-        Hit(x,y,w,h,action);
+        FieldAction(x,y,w,h,label,action,accent,14);
+    }
+    void StoreTile(int x,int y,bool hover){
+        FieldPanel(x,y,ShopCardW,ShopCardH,hover?FieldRaised:FieldSlate,244,10,hover?StoreAccent:0x85918f,hover?220:55);
+        FieldPanel(x+5,y+5,ShopCardW-10,101,hover?0x405052:0x324044,210,7);
+    }
+    // Fit each product name to at most two lines. Keep long, unbreakable
+    // names inside the tile rather than drawing over the neighbouring item.
+    void StoreTileTitle(string title,int x,int y){
+        const int span=132;
+        var state0=g.Save();
+        g.SetClip(new Rectangle(x-span/2,y-17,span,35),CombineMode.Intersect);
+        try{
+            int cut=BagNameSplit(title,span,13);
+            if(cut==title.Length)Txt(title,x,y,13,StoreText,true,1,span);
+            else{
+                Txt(title.Substring(0,cut),x,y-8,13,StoreText,true,1,span);
+                Txt(title.Substring(cut).TrimStart((char[])null),x,y+8,13,StoreText,true,1,span);
+            }
+        }finally{g.Restore(state0);}
+    }
+    void StoreCatalogHeading(string title,int totalFound,string sort,Action sortClick){
+        Txt(title,ShopGridX,123,20,StoreText,false,1,455);
+        Txt("Найдено: "+totalFound,883,123,13,StoreMuted,true,0,180);
+        bool over=Over(1010,103,232,37);
+        FieldPanel(1010,105,232,33,over?FieldRaised:FieldInk,207,8);
+        Txt(sort,1115,121,13,over?StoreAccent:StoreText,true,1,181);
+        Line(1213,118,1217,122,StoreMuted,1.3f);Line(1217,122,1221,118,StoreMuted,1.3f);
+        Hit(1010,103,232,37,sortClick);
+    }
+    void ShopGridScroll(double max){
+        if(max<=0)return;
+        const int track=594,y=116;
+        int thumb=Math.Max(17,(int)(track*(720-ShopGridY)/(max+720-ShopGridY)));
+        Box(1264,y,3,track,StoreRule);
+        Box(1264,y+(int)((track-thumb)*shopOffset/max),3,thumb,Over(1256,y,18,track)?StoreAccent:StoreMuted);
+        Hit(1256,y,18,track,()=>{shopOffset=max*Clamp((my-y-thumb/2d)/(track-thumb),0,1);});
     }
     void Shop(){
         ReferenceShell(shopCartOpen?"Корзина":"Рыболовный магазин",true);
@@ -213,9 +245,12 @@ partial class Game{
             int key=shopDeptKeys[j],x=shopDeptPositions[j],w=shopDeptSizes[j];
             bool current=!shopCartOpen&&(shopBaitOpen?key==4:!shopInspect&&
                 (key==-1?shopScope==1:key==-2?shopScope==2:shopScope==0&&shopSection==key));
-            bool open=shopDropdown==key&&key>=0,over=Over(x-w/2,52,w,30);
-            Txt(shopDepartments[j],x,66,11,current||open||over?0xf9f8f6:0x0d0e0c,true,0,w);
-            Hit(x-w/2,52,w,30,()=>{
+            bool open=shopDropdown==key&&key>=0,over=Over(x-w/2,49,w,34);
+            int colour=current||open?StoreAccent:over?StoreText:StoreMuted;
+            Txt(shopDepartments[j],x,65,13,colour,true,1,w-4);
+            if(current||open)Box(x-w/2+6,81,w-12,2,StoreAccent);
+            else if(over)Box(x-w/2+6,81,w-12,2,StoreMuted);
+            Hit(x-w/2,49,w,34,()=>{
                 shopTyping=false;shopInspect=false;shopCartOpen=false;
                 if(key==4){ShopOpenBaits();return;}
                 ShopExitBaits();
@@ -223,94 +258,89 @@ partial class Game{
                 shopDropdown=shopDropdown==key?-1:key;
             });
         }
-        Txt(shopCartOpen?"В магазин":"Корзина "+(ShopCartCount>0?ShopCartCount.ToString():""),1103,65,11,0x11110f,true,1,94);
-        Hit(1056,51,94,32,()=>{shopTyping=false;shopDropdown=-1;shopCartOpen=!shopCartOpen;shopCartPage=0;shopNote="";});
-        Txt("Рюкзак",1181,65,11,0x11110f,true);
-        Hit(1148,51,68,31,()=>PanelMode(5));
+        Box(1010,53,1,23,StoreRule);
+        string cart=shopCartOpen?"В магазин":"Корзина"+(ShopCartCount>0?"  "+ShopCartCount:"");
+        Txt(cart,1082,65,14,shopCartOpen||ShopCartCount>0||Over(1026,49,112,34)?StoreAccent:StoreText,true,1,109);
+        Hit(1026,49,112,34,()=>{shopTyping=false;shopDropdown=-1;shopCartOpen=!shopCartOpen;shopCartPage=0;shopNote="";});
+        FieldIcon(FieldGlyph.Bag,1160,65,StoreMuted,17);
+        Txt("Рюкзак",1205,65,13,Over(1143,49,111,34)?StoreAccent:StoreText,true);
+        Hit(1143,49,111,34,()=>PanelMode(5));
     }
     void ShopDropdown(){
         int section=shopDropdown;
         if(section<0)return;
         int button=Array.IndexOf(shopDeptKeys,section);
-        int x=Math.Min(1114,shopDeptPositions[button]-23),y=84;
+        int x=Math.Min(1068,shopDeptPositions[button]-32),y=85;
         int count=section==2?1+lineMaterials.Length:shopDeptTypes[section].Length;
-        int h=34+count*16+8;
+        int row=section==2?25:20,first=section==2?124:114;
+        int h=first-y+row*count-row/2+10;
         Hit(0,84,1280,636,()=>shopDropdown=-1);
-        Box(x+2,y,156,h+2,0x101010,112);
-        Box(x,y,156,h,0xa5a39e);
-        Box(x+1,y+1,154,h-2,0x595958);
-        Hit(x,y,156,h,()=>{});
-        Txt(shopDepartments[button],x+18,y+23,12,StoreText,false,1,128);
+        FieldPanel(x+2,y+5,198,h,0x000000,87,10);
+        FieldPanel(x,y,198,h,0x162023,255,10,0x82928c,185);
+        Hit(x,y,198,h,()=>{});
         for(int j=0;j<count;j++){
-            int index=j,k=y+42+j*16;
+            int index=j,k=first+j*row;
             int slot=section==2?LineSlot:shopDeptTypes[section][index];
             string label=section==2?(index==0?"Все материалы":lineMaterials[index-1]):category[slot];
-            bool marked=shopScope==0&&slot==tab&&(section!=2||shopMaterial==index),over=Over(x+3,k-8,150,16);
-            if(over)Box(x+3,k-8,150,16,0x77766f);
-            Txt(label,x+30,k,11,over||marked?0xf6f1c7:0xf4f3ef,false,0,120);
-            Hit(x+3,k-8,150,16,()=>{
+            bool marked=shopScope==0&&slot==tab&&(section!=2||shopMaterial==index),over=Over(x+5,k-row/2,188,row);
+            if(over)FieldPanel(x+5,k-row/2,188,row,FieldRaised,255,5);
+            if(marked)FieldIcon(FieldGlyph.Check,x+15,k,StoreAccent,15);
+            Txt(label,x+30,k,13,marked?StoreAccent:StoreText,false,0,161);
+            Hit(x+5,k-row/2,188,row,()=>{
                 ShopSelect(slot);shopSection=section;shopInspect=false;
                 if(section==2)shopMaterial=index;
             });
         }
     }
     void ShopSideChoice(int x,int y,string text,bool active,Action action){
-        bool over=Over(x-5,y-8,141,16);
-        if(active){
-            Line(x,y-4,x+4,y,StoreAccent,1.2f);
-            Line(x+4,y,x,y+4,StoreAccent,1.2f);
-        }
-        Txt(text,x+14,y,11,active||over?StoreText:StoreMuted,false,0,119);
-        Hit(x-5,y-8,141,16,action);
+        bool over=Over(x-5,y-8,185,17);
+        if(active||over)FieldPanel(x-5,y-8,185,17,active?0x354135:FieldRaised,221,4);
+        if(active)Box(x-5,y-6,2,12,StoreAccent);
+        Txt(text,x+7,y,12,active?StoreAccent:over?StoreText:StoreMuted,false,0,162);
+        Hit(x-5,y-8,185,17,action);
     }
     void ShopSearchField(){
-        const int x=83;
-        Box(x,117,138,22,shopTyping?0xc3ca8d:0x858077);
-        Box(x+1,118,136,20,0x292a22);
-        Oval(x+9,126,6,6,0xcac9c0,255,false,1.3f);
-        Line(x+11,128,x+14,131,0xcac9c0,1.1f);
-        Txt(shopQuery.Length==0&&!shopTyping?"Поиск…":shopQuery+(shopTyping?"|":""),x+18,128,11,StoreText,false,0,shopQuery.Length>0?103:115);
-        Hit(x,117,138,22,()=>shopTyping=true);
-        if(shopQuery.Length>0){
-            Txt("×",x+128,127,13,StoreMuted,true);
-            Hit(x+118,117,20,22,()=>{shopQuery="";shopOffset=0;shopTyping=false;});
-        }
+        const int x=46;
+        FieldPanel(25,102,220,601,FieldInk,210,14,0xb6c4bd,45);
+        FieldPanel(x-3,109,184,34,FieldRaised,247,8,shopTyping?StoreAccent:StoreRule);
+        Oval(x+10,124,10,10,StoreMuted,255,false,1.45f);
+        Line(x+14,128,x+18,132,StoreMuted,1.45f);
+        string label=shopQuery.Length==0&&!shopTyping?"Поиск…":shopQuery+(shopTyping?"|":"");
+        while(label.Length>1&&g.MeasureString(label,Face(13,0)).Width>131)label=label.Substring(1);
+        Txt(label,x+26,126,13,StoreText,false,0,131);
+        Hit(x-3,109,184,34,()=>shopTyping=true);
+        if(shopQuery.Length>0)FieldIconButton(x+155,113,26,FieldGlyph.Close,()=>{shopQuery="";shopOffset=0;shopTyping=false;});
     }
     void ShopSideRail(){
-        const int x=83;
+        const int x=46;
         ShopSearchField();
-        Txt("Производители",x,165,15,StoreText,false,0,138);
-        Box(x,185,138,1,StoreRule);
-        Box(237,116,3,592,0x4c4941);
-        Box(237,116,3,157,0xd7d4ca);
+        Txt("Производители",x,165,15,StoreText);
+        Box(x,185,180,1,StoreRule);
         int[] present=new[]{-1}.Concat(ShopVisibleProducts(false).Select(id=>ShopManufacturer(ShopSlot(id),ShopLevel(id))).Distinct().OrderBy(i=>i)).ToArray();
         for(int j=0;j<present.Length;j++){
             int b=present[j],y=202+j*17;
             ShopSideChoice(x+3,y,b<0?"Все":shopMakers[b],b==shopBrand,()=>{shopBrand=b;shopOffset=0;shopTyping=false;});
         }
-        int yy=Math.Max(546,214+present.Length*17);
-        Txt("Наличие и цена",x,yy,14,StoreText,false,0,138);
-        Box(x,yy+13,138,1,StoreRule);
+        int yy=Math.Max(278,217+present.Length*17);
+        Txt("Наличие и цена",x,yy,15,StoreText);
+        Box(x,yy+13,180,1,StoreRule);
         string[] labels={"Все товары","По карману","Уже куплено"};
         for(int j=0;j<labels.Length;j++){
             int f=j;
             ShopSideChoice(x+3,yy+28+j*17,labels[j],shopFilter==j,()=>{shopFilter=f;shopOffset=0;shopBrand=-1;shopTyping=false;});
         }
-        Txt("Журнал: цены на рыбу",x,yy+95,11,StoreMuted,false,0,138);
-        Hit(x,yy+84,138,20,()=>PanelMode(1));
         int q=quest%need.Length;
-        Txt("Задание: "+progress+" / "+need[q]+"    +"+QuestPay+" мон.",x,yy+120,11,StoreAccent,false,0,138);
-        Txt(tasks[q],x,yy+139,11,StoreMuted,false,0,138);
+        Txt("Журнал: цены на рыбу",x,yy+91,12,Over(x,yy+80,182,21)?StoreAccent:StoreMuted,false,0,177);
+        Hit(x,yy+80,182,21,()=>PanelMode(1));
+        Box(x,yy+110,180,1,StoreRule);
+        Txt("Задание   "+progress+" / "+need[q]+"    +"+QuestPay+" мон.",x,yy+128,12,StoreAccent,false,1,185);
+        Txt(tasks[q],x,yy+147,12,StoreMuted,false,0,185);
     }
     void ShopCatalog(){
         int[] ids=ShopVisibleProducts();
         string title=shopScope==1?"Все товары":shopScope==2?"Новинки":tab==LineSlot&&shopMaterial>0?lineMaterials[shopMaterial-1]:category[tab];
-        Txt(title,ShopGridX,124,16,StoreText,false,0,390);
-        Txt("Найдено: "+ids.Length,884,124,11,StoreMuted,true);
         string sort=shopSort==0?(shopScope==0?"Сначала дешевле":"По каталогу"):shopSort==1?"Сначала дороже":"По названию";
-        Txt("Сортировка: "+sort,1159,124,11,StoreMuted,true,0,180);
-        Hit(1062,111,181,26,()=>{shopSort=(shopSort+1)%3;shopOffset=0;});
-        Box(ShopGridX,141,974,1,StoreRule);
+        StoreCatalogHeading(title,ids.Length,sort,()=>{shopSort=(shopSort+1)%3;shopOffset=0;});
         if(ids.Length==0){
             Txt("Подходящих товаров нет",758,250,18,StoreText,true);
             StoreButton(666,277,187,27,"Сбросить фильтры",()=>{shopQuery="";shopFilter=shopMaterial=0;shopBrand=-1;shopOffset=0;},true);
@@ -329,38 +359,29 @@ partial class Game{
                 ShopProductTile(ShopSlot(ids[i]),ShopLevel(ids[i]),x,y);
             }
         }finally{g.Restore(state);}
-        if(max>0){
-            const int track=594,topTrack=116;
-            int thumb=Math.Max(17,(int)(track*(720-ShopGridY)/(max+720-ShopGridY)));
-            Box(1267,topTrack,3,track,0x625e54);
-            Box(1267,topTrack+(int)((track-thumb)*shopOffset/max),3,thumb,0xe5e2d9);
-            Hit(1260,topTrack,16,track,()=>{shopOffset=max*Clamp((my-topTrack-thumb/2d)/(track-thumb),0,1);});
-        }
+        ShopGridScroll(max);
     }
     void ShopProductTile(int slot,int id,int x,int y){
         int hitY=Math.Max(ShopGridY,y),endY=Math.Min(720,y+ShopCardH);
         bool over=Over(x,hitY,ShopCardW,endY-hitY);
-        Box(x+1,y+1,ShopCardW,ShopCardH,0x161611,120);
-        Box(x,y,ShopCardW,ShopCardH,over?0x55534c:0x4a4741,218);
-        Box(x,y,ShopCardW,1,0x756f63,97);
+        StoreTile(x,y,over);
         bool owns=Owns(slot,id),repeat=slot==LineSlot,locked=ShopLevelLocked(slot,id);
         int required=RequiredGearLevel(slot,id);
         int qty=ShopCartQuantity(slot,id);
         ShopDisplayArt(slot,id,x,y,ShopCardW,109);
-        Box(x+11,y+110,126,1,StoreRule);
-        Txt(ItemName(slot,id),x+74,y+132,12,StoreAccent,true,0,132);
+        StoreTileTitle(ItemName(slot,id),x+74,y+130);
         string meta=repeat?LineMaterial(id)+"  ·  "+LinePackMeters(id)+" м":shopMakers[ShopManufacturer(slot,id)];
-        Txt(meta,x+74,y+162,10,StoreText,true,0,130);
+        Txt(meta,x+74,y+161,12,StoreMuted,true,0,132);
         if(required>1){
-            Box(x+98,y+7,42,18,locked?0x584333:0x34362a);
-            Txt("Ур. "+required,x+119,y+16,10,locked?StoreLocked:StoreMuted,true);
+            FieldPanel(x+93,y+8,47,19,FieldInk,224,5);
+            Txt("Ур. "+required,x+116,y+17,11,locked?StoreLocked:StoreMuted,true);
         }
-        Box(x+11,y+190,126,1,StoreRule);
-        Txt(owns&&!repeat?"Куплено":Cost(slot,id)+" мон.",x+74,y+203,11,StoreText,true,1,110);
+        Box(x+11,y+181,126,1,StoreRule);
+        Txt(owns&&!repeat?"Куплено":Cost(slot,id)+" мон.",x+74,y+198,13,owns&&!repeat?StoreMuted:locked?StoreLocked:StoreAccent,true,1,124);
         if(endY>hitY)Hit(x,hitY,ShopCardW,endY-hitY,()=>ShopOpenModel(slot,id));
         if(ShopCanBuy(slot,id)||qty>0){
             int by=y+6,bx=x+7,visible=Math.Max(ShopGridY,by),bottom=Math.Min(720,by+19);
-            if(over||qty>0)Box(bx,by,19,19,0x34362a);
+            FieldPanel(bx,by,19,19,FieldInk,over||qty>0?237:153,5);
             if(qty>0)Txt(qty.ToString(),bx+9,by+9,10,StoreAccent,true);
             else{
                 Line(bx+4,by+8,bx+14,by+8,StoreMuted,1.1f);
@@ -383,17 +404,17 @@ partial class Game{
         bool has=Owns(tab,item),isLine=tab==LineSlot,sell=ShopCanBuy(tab,item),locked=ShopLevelLocked(tab,item);
         int required=RequiredGearLevel(tab,item);
         int cost=Cost(tab,item);
-        StoreButton(274,105,143,26,"‹  К товарам",()=>{shopInspect=false;shopNote="";});
-        Txt(category[tab]+"   /   "+shopMakers[ShopManufacturer(tab,item)],437,118,12,StoreMuted,false,0,550);
-        Box(274,142,974,1,StoreRule);
-        Box(274,157,475,390,0x494740,214);
-        Box(765,157,483,390,0x34342e,231);
-        Txt(ItemName(tab,item),510,188,23,StoreAccent,true,0,420);
-        ShopDisplayArt(tab,item,305,218,413,255);
-        Box(298,486,427,1,StoreRule);
+        StoreButton(80,104,161,33,"‹  К товарам",()=>{shopInspect=false;shopNote="";});
+        Txt(category[tab]+"   /   "+shopMakers[ShopManufacturer(tab,item)],263,120,14,StoreMuted,false,0,550);
+
+        FieldPanel(80,157,669,390,FieldRaised,226,14);
+        FieldPanel(765,157,483,390,FieldInk,227,14);
+        Txt(ItemName(tab,item),414,188,24,StoreText,true,1,596);
+        ShopDisplayArt(tab,item,115,211,600,263);
+        Box(106,486,618,1,StoreRule);
         Txt(isLine?LineMaterial(item)+"   /   "+LinePackMeters(item)+" м в уп.":
             tab<6?shopUses[tab]+"   /   Длина "+SpecDecimal(RodLengthCm(tab,item)/100d)+" м":shopUses[tab],
-            512,513,15,StoreText,true,0,429);
+            414,513,15,StoreMuted,true,0,599);
         Txt("Характеристики",789,186,19,StoreText,false,0,423);
         Box(789,208,433,1,StoreRule);
         Txt(Stat(tab,item),790,233,19,StoreAccent,false,1,412);
@@ -436,7 +457,7 @@ partial class Game{
         if(!isLine&&has)StoreButton(861,476,278,38,"Открыть в рюкзаке",()=>OpenBagFor(tab));
         else if(sell&&coins>=cost)StoreButton(861,476,278,38,isLine?"Купить 1 упаковку":"Купить",Buy,true);
         else{
-            Box(861,476,278,38,0x41403a);
+            FieldPanel(861,476,278,38,FieldRaised,198,9);
             Txt(locked?"Откроется на ур. "+required:"Покупка недоступна",1000,496,15,locked?StoreLocked:StoreMuted,true);
         }
         int qty=ShopCartQuantity(tab,item);
@@ -473,7 +494,7 @@ partial class Game{
             int id=shopCart[pos],slot=ShopSlot(id),level=ShopLevel(id),y=180+48*row;
             int qty=ShopCartQuantity(slot,level);
             bool locked=ShopLevelLocked(slot,level);
-            Box(83,y,728,45,Over(83,y,728,45)?0x55524a:0x44423b,216);
+            FieldPanel(83,y,728,45,Over(83,y,728,45)?FieldRaised:FieldSlate,227,7);
             TacklePortrait(slot,level,91,y+2,57,38);
             Txt(ItemName(slot,level),165,y+14,15,StoreText,false,0,282);
             Txt(locked?category[slot]+"   •   "+ShopLevelNotice(slot,level):category[slot],165,y+32,11,locked?StoreLocked:StoreMuted,false,0,282);
@@ -489,7 +510,7 @@ partial class Game{
             StoreButton(338,585,132,34,"Дальше",()=>shopCartPage=Math.Min(pages-1,shopCartPage+1));
         }
         StoreButton(601,585,208,34,"Очистить корзину",ShopClearCart);
-        Box(826,153,422,419,0x3e3b33,233);
+        FieldPanel(826,153,422,419,FieldInk,222,14,ReferenceLine);
         int due=ShopCartTotal;
         Txt("Итог",1037,192,24,StoreText,true);
         Txt("Позиций: "+count+"   •   Товаров: "+ShopCartCount,1037,233,17,StoreMuted,true,0,391);
