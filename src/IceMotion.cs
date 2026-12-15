@@ -97,7 +97,7 @@ partial class Game {
             double flash=Math.Min(2.6,speed+.45*push);
             signal=Math.Max(signal*Math.Exp(-h*.91),flash);
             agitation=agitation*Math.Exp(-h*1.35)+h*Math.Max(0,controlSpeed-1.6);
-            ReactToMetal(h,speed);
+            if(Balance)ReactToBalance(h,speed);else ReactToMetal(h,speed);
             SampleEcho(h);
         }
     }

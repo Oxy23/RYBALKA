@@ -143,6 +143,7 @@ partial class Game{
             Check(kickAge==0,"ice right");
             report.AppendLine("mouse aiming / reeling / twitch / strike / depth OK");
             BalanceTests(report);
+            using(var ice=new Game(true))ice.BalanceEchoTests(report);
             CombatTests(report);
             using(var fight=new Game(true))fight.FightDifficultyTests(report);
             using(var economy=new Game(true))economy.EconomyTests(report);

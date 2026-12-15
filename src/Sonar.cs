@@ -116,9 +116,21 @@ partial class Game {
                 if(fishLog[k]>0&&strength>0){
                     int fy=chart+(int)(ht*(fishLog[k]-top)/(baseDepth-top));
                     int thick=Math.Max(1,strength+(int)(1.4*Math.Sin(k*.24)));
-                    Box(xx,fy-thick,2,thick*2+1,0x156ae4);
-                    Box(xx,fy-thick/2,2,thick+1,Red);Box(xx,fy-1,2,3,Gold);
-                    if(j==0)Box(sx+span+3,fy-2,thick*2+2,5,Gold);
+                    if(Balance){
+                        int colorFish=strength>=4?Gold:strength>=2?0xf27b35:0xb2473b;
+                        int next=(k+1)%145, newer=(int)Math.Round((sensitivity+1)*fishPower[next]);
+                        if(j>0&&fishLog[next]>0&&newer>0){
+                            int ny=chart+(int)(ht*(fishLog[next]-top)/(baseDepth-top));
+                            if(Math.Abs(ny-fy)<ht/3)
+                                Line(xx,fy,xx+1,ny,colorFish,Math.Max(1,thick-1));
+                        }
+                        Box(xx,fy-thick/2,2,thick+1,colorFish);
+                        if(j==0)Box(sx+span+3,fy-thick/2,2+thick*2,thick+1,colorFish);
+                    }else{
+                        Box(xx,fy-thick,2,thick*2+1,0x156ae4);
+                        Box(xx,fy-thick/2,2,thick+1,Red);Box(xx,fy-1,2,3,Gold);
+                        if(j==0)Box(sx+span+3,fy-2,thick*2+2,5,Gold);
+                    }
                 }
                 double gain=returnLog[k]*(.46+sensitivity*.18);
                 if(gain<.095)continue;
@@ -139,7 +151,13 @@ partial class Game {
         KeyButton(x+103,y+315,86,36,"+",()=>sensitivity=Math.Min(5,sensitivity+1));
         KeyButton(x+103,y+357,86,36,"−",()=>sensitivity=Math.Max(1,sensitivity-1));
         KeyButton(x+196,y+333,51,44,"",()=>sonarOn=!sonarOn);
-        IconAt("\uE7E8",x+221,y+355,20,sonarOn?Aqua:Red);
+        using(var powerRing=new Pen(C(sonarOn?Aqua:Red),2))g.DrawArc(powerRing,x+212,y+348,18,18,-57,294);
+        Line(x+221,y+344,x+221,y+356,sonarOn?Aqua:Red,2);
+        if(Balance&&sonarOn){
+            Tile(x+10,y+413,273,24,Ink,235);
+            Box(x+24,y+424,13,3,Aqua);Txt("Балансир",x+44,y+425,12,Ice);
+            Box(x+145,y+424,13,3,Gold);Txt("Эхо рыбы",x+165,y+425,12,Ice);
+        }
         Tile(x+10,y+439,273,28,Ink,235);
         Txt("Z   Масштаб    •    ±   Чувствительность",x+146,y+452,13,Ice,true);
     }
