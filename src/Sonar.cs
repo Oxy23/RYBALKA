@@ -15,6 +15,7 @@ partial class Game {
         depth=Math.Min(depth,Math.Max(.21,baseDepth-(method==6?.24:.58)));
         lureDepth=.06;liftSpeed=0;
         ResetMotion();
+        BeginBottomEcho();
     }
     void IceLift(){
         if(MetalIce){kickAge=0;return;}
@@ -112,6 +113,7 @@ partial class Game {
             for(int j=0;j<Math.Min(logCount,145);j++){
                 int xx=sx+span-1-j*span/145,k=(logCount-1-j)%145;
                 int yy=chart+(int)(ht*(lureLog[k]-top)/(baseDepth-top));
+                if(Balance)DrawBottomEcho(k,(k+1)%145,j,xx,chart,ht,top,sx+span+3);
                 int strength=(int)Math.Round((sensitivity+1)*fishPower[k]);
                 if(fishLog[k]>0&&strength>0){
                     int fy=chart+(int)(ht*(fishLog[k]-top)/(baseDepth-top));

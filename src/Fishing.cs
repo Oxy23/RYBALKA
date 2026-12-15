@@ -16,6 +16,7 @@ partial class Game {
     class Hole {
         public double x,y,flag=-1;
         public int target,number,trapBait=5;
+        public BottomScene Bottom;
         public double trapAge,trapSettle,trapPressure,trapThreshold=double.MaxValue,trapQuality,trapSample;
         public Hole(double px,double py){x=px;y=py;}
     }

@@ -44,7 +44,7 @@ partial class Game {
             double attraction=.022+Math.Min(1.45,signal*1.37)/(1+agitation*1.9);
             if(!Encounter(dt,attraction,.106))return;
             int target=Choose(px,py,bait,lureDepth,false);
-            if(target<0)DelayBiteWatch(5,5);else StartBalanceEcho(target);
+            if(target<0)DelayBiteWatch(5,5);else{StartBalanceEcho(target);SelectBottomApproach();}
             return;
         }
         if(echoStage==3){

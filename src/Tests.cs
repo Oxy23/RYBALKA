@@ -144,6 +144,7 @@ partial class Game{
             report.AppendLine("mouse aiming / reeling / twitch / strike / depth OK");
             BalanceTests(report);
             using(var ice=new Game(true))ice.BalanceEchoTests(report);
+            using(var echo=new Game(true))echo.BottomEchoTests(report);
             CombatTests(report);
             using(var fight=new Game(true))fight.FightDifficultyTests(report);
             using(var economy=new Game(true))economy.EconomyTests(report);

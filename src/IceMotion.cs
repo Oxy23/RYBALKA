@@ -28,6 +28,7 @@ partial class Game {
         returnLog[idx]=EchoGain(across,lureDepth);
         fishLog[idx]=fishDepth<0?-1:Math.Sqrt(fishDepth*fishDepth+fishAcross*fishAcross);
         fishPower[idx]=EchoGain(fishAcross,fishDepth);
+        if(Balance)SampleBottomEcho(idx);
         logCount++;
     }
     void MoveMetal(double dt){
@@ -37,6 +38,7 @@ partial class Game {
         for(int i=0;i<n&&state==Play.Wait;i++){
             double h=dt/n;
             wetAge+=h;
+            if(Balance)StepBottomEcho(h);
             tipY+=dy;tipX+=dx;
             double ySpeed=dy/h,xSpeed=dx/h;
             if(kickAge<.42){

@@ -64,6 +64,7 @@ partial class Game {
         if(IceJig){
             fishDepth=lureDepth=Clamp(takeDepth+.17*TakeForce,.04,baseDepth-.02);
             across=fishAcross=takeAcross+takeDirection*.12*TakeForce;
+            if(Balance)StepBottomEcho(dt);
             SampleEcho(dt);
         }else{
             double glide=sideways?Math.Min(1,elapsed/1.35):.05*TakeForce;
