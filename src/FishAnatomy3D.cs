@@ -262,8 +262,8 @@ internal static partial class FishingWorldModels3D {
                 for(int i=0;i<=around;i++){
                     float t=Tau*i/around,f=1+.16f*Sin(t*3+k*1.7f);
                     float u=x+Cos(t)*radius*(type==Form.Pike?1.48f:1.04f)*f;
-                    float a=angle+Sin(t)*radius*510*f;
-                    int r=patch.Vertex(On(u,a,side,.0011f),Normal(u,a,side),SkinColor(u,a,side));
+                    float aroundBody=angle+Sin(t)*radius*510*f;
+                    int r=patch.Vertex(On(u,aroundBody,side,.0011f),Normal(u,aroundBody,side),SkinColor(u,aroundBody,side));
                     if(i>0)patch.T(q,last,r);
                     last=r;
                 }
