@@ -31,6 +31,7 @@ partial class Game {
         else{
             if(Surveying)hudEquipment=false;
             else HudTackle();
+            HudRetrieve();
             HudAction();
         }
         HudHeader();

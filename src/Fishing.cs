@@ -276,6 +276,7 @@ partial class Game {
         StartBiteWatch();
         castX=px;castY=py;lineLeft=1;
         lureDepth=method==2?.4:method==4?.1:CanDepth?Math.Min(depth,LakeDepth(px,py)):LakeDepth(px,py);
+        ResetRetrieveReadout();
         if(method==1)PutFeed(px,py,92,9);
         if(IceJig)InitEcho();
         if(LivePresentation)Tell("Дайте живцу освоиться. Ищите бровку и выставляйте спуск чуть выше дна");
@@ -367,7 +368,11 @@ partial class Game {
                 }
                 if(drilled>=1){holes.Add(new Hole(px,py));state=Play.Ready;held=false;Tell("Лунка готова! Нажмите на неё, чтобы начать ловлю.");Sound(1);}
                 break;
-            case Play.Wait: WaitFish(dt);break;
+            case Play.Wait:
+                double oldLine=lineLeft;
+                WaitFish(dt);
+                TrackRetrieve(dt,oldLine);
+                break;
             case Play.Bite:
                 TakeStep(dt);
                 break;

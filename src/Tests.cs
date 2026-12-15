@@ -158,6 +158,7 @@ partial class Game{
             using(var fight=new Game(true))fight.FightDifficultyTests(report);
             using(var economy=new Game(true))economy.EconomyTests(report);
             using(var pacing=new Game(true))pacing.BitePacingTests(report);
+            using(var retrieveHud=new Game(true))retrieveHud.RetrieveHudTests(report);
             using(var lure=new Game(true))lure.LureSetTests(report);
             using(var portraits=new Game(true))portraits.BaitPortraitTests(report);
             using(var newShop=new Game(true))newShop.BaitShopRegressionTests(report);
