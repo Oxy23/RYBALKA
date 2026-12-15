@@ -28,6 +28,7 @@ partial class Game {
     bool bathymetry;
     Bitmap depthMap;
     int chartPlace=-1,chartSector=-1;
+    WaterFootprint chartSurface;
     double LakeDepth(double x,double y){return SectorDepthAt(place,waterSector,x,y);}
     static double LegacyDepthAt(int water,double x,double y){
         // Keep the landing's old landscape, including its surveyed points.
@@ -73,45 +74,80 @@ partial class Game {
     static readonly int[] colors={0x70dcae,0x33bbba,0x208cb5,0x2362a6,0x2b468a,0x242f67,0x181e50};
     void MakeMap(){
         if(depthMap!=null)depthMap.Dispose();
-        const int W=1063,H=207;
-        int[] pixelsMap=new int[W*H],last=new int[W];
-        for(int y=0;y<H;y++){
-            int prev=0;
+        const int W=WaterFootprint.Width;
+        var water=LakeSurface;
+        int H=WaterFootprint.Height-water.Horizon;
+        int[] pixelsMap=new int[W*H];
+        double[] above=new double[W];
+        // The contour raster remains native-sized; sample the smooth terrain
+        // on a three-pixel lattice instead of evaluating all trigonometric
+        // layers at about half a million pixels every time G first opens.
+        const int pitch=3,columns=(W+pitch-1)/pitch+1;
+        int rows=(H+pitch-1)/pitch+1;
+        double[] depthSamples=new double[columns*rows];
+        for(int j=0;j<rows;j++){
+            int y=water.Horizon+Math.Min(j*pitch,H-1);
+            for(int i=0;i<columns;i++)
+                depthSamples[j*columns+i]=LakeDepth(Math.Min(W-1,i*pitch),y);
+        }
+        for(int y=water.Horizon;y<WaterFootprint.Height;y++){
+            int localY=y-water.Horizon,sy=localY/pitch;
+            int by=sy*columns,below=by+columns;
+            double fy=(localY%pitch)/(double)pitch,leftDepth=0;
             for(int x=0;x<W;x++){
-                double z=LakeDepth(109+x,366+y);
+                if(y<water.Top[x]||y>water.Bottom[x]){leftDepth=above[x]=0;continue;}
+                int sx=x/pitch;
+                double u=(x%pitch)/(double)pitch,topLeft=depthSamples[by+sx],loLeft=depthSamples[below+sx];
+                double top=topLeft+u*(depthSamples[by+sx+1]-topLeft);
+                double lo=loLeft+u*(depthSamples[below+sx+1]-loLeft);
+                double z=top+(lo-top)*fy;
                 int ix=0;while(ix<bands.Length&&z>=bands[ix])ix++;
-                int contour=(int)z;
-                bool edge=x>0&&prev!=contour||y>0&&last[x]!=contour;
-                int col=edge?0x9bf2ef:colors[ix];
-                pixelsMap[y*W+x]=C(col,edge?198:210).ToArgb();
-                prev=last[x]=contour;
+                // Antialias the metre isolines in map space. Never infer a
+                // contour from a non-water neighbour at the edge of a bank.
+                double dx=leftDepth>0?z-leftDepth:0,dy=above[x]>0?z-above[x]:0;
+                double g2=dx*dx+dy*dy;
+                double delta=Math.Abs(z-(int)(z+.5));
+                double coverage=g2>2.5e-7&&delta*delta<1.277*g2?Clamp(1.13-delta/Math.Sqrt(g2),0,1):0;
+                int col=colors[ix];
+                if(coverage>0){
+                    int r=(col>>16),green=(col>>8)&255,b=col&255;
+                    col=((int)(r+(177-r)*coverage)<<16)|((int)(green+(245-green)*coverage)<<8)|(int)(b+(246-b)*coverage);
+                }
+                pixelsMap[(y-water.Horizon)*W+x]=col|((171+(int)(51*coverage))<<24);
+                leftDepth=above[x]=z;
             }
         }
         depthMap=new Bitmap(W,H,PixelFormat.Format32bppArgb);
         BitmapData data=depthMap.LockBits(new Rectangle(0,0,W,H),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
-        Marshal.Copy(pixelsMap,0,data.Scan0,pixelsMap.Length);
-        depthMap.UnlockBits(data);
-        chartPlace=place;chartSector=ValidTerrainSector(waterSector);
+        try{Marshal.Copy(pixelsMap,0,data.Scan0,pixelsMap.Length);}
+        finally{depthMap.UnlockBits(data);}
+        chartSurface=water;chartPlace=place;chartSector=ValidTerrainSector(waterSector);
     }
     void DrawMapLayer(){
-        if(chartPlace!=place||chartSector!=ValidTerrainSector(waterSector))MakeMap();
-        g.DrawImage(depthMap,109,366,depthMap.Width,depthMap.Height);
+        if(depthMap==null||chartSurface!=LakeSurface)MakeMap();
+        g.DrawImage(depthMap,0,chartSurface.Horizon,depthMap.Width,depthMap.Height);
     }
+    static readonly string[] depthBandNames={"до 1,5","1,5–3","3–5","5–7","7–9","9–12","12+ м"};
     void ShowMap(){
-        Tile(316,164,662,91,Ink,241);
-        Txt("РЕЛЬЕФ ДНА    •    шаг линий 1 м",335,186,16,Light);
-        Txt("G    Скрыть",908,186,15,Ice,true);
-        string[] labels={"до 1,5","1,5–3","3–5","5–7","7–9","9–12","12+ м"};
+        // Leave the entire surface unobstructed, even in a low or narrow bay.
+        const int x0=381,y0=68,width=518;
+        Glass(x0,y0,width,67,13,HudGraphite,214,HudWhite,46);
+        Txt("Рельеф дна   ·   шаг 1 м",x0+15,y0+16,15,Light);
+        Txt("G   Скрыть",x0+width-49,y0+16,14,Ice,true);
+        Hit(x0+width-99,y0,99,30,()=>bathymetry=false);
         for(int i=0;i<7;i++){
-            Box(334+90*i,206,90,8,colors[i]);
-            Txt(labels[i],379+90*i,231,15,Light,true);
+            Box(x0+14+70*i,y0+31,70,6,colors[i]);
+            Txt(depthBandNames[i],x0+49+70*i,y0+50,13,Light,true);
         }
-        int sector=ValidTerrainSector(waterSector);
-        foreach(Basin b in SectorDepthMarks(place,sector)){
+        foreach(Basin b in SectorDepthMarks(place,waterSector)){
             int x=(int)b.x,y=(int)b.y;
-            double actual=sector==0?b.max:LakeDepth(b.x,b.y);
-            Oval(x,y,9,9,Light,255,true);
-            Tile(x-38,y+9,76,23,Ink,204);Txt(N(actual)+" м",x,y+20,14,Light,true);
+            if(!LakeSurface.Contains(x,y))continue;
+            double actual=LakeDepth(x,y);
+            Oval(x,y,10,10,Ink,138,true);
+            Oval(x,y,7,7,Light,255,true);
+            if((state==Play.Ready||state==Play.Charge)&&Math.Abs(ax-x)<141&&Math.Abs(ay-y-56)<31)continue;
+            Glass(x-32,y+8,64,22,8,HudGraphite,203);
+            Txt(N(actual)+" м",x,y+19,13,Light,true);
         }
     }
 }

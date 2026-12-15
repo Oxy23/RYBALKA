@@ -6,7 +6,7 @@ using System.Windows.Forms;
 using System.Text;
 partial class Game {
     bool loopTest;
-    readonly string[] trialNames={"Sonar","Fight","Shore","Night ice (5 traps)","Depth map","Menu","Journal","Shop","Waters","Night sonar"};
+    readonly string[] trialNames={"Sonar","Fight","Wind + rain","5 traps","Depth","Menu","Journal","Shop","Waters","Night sonar","Bag","Dawn chart"};
     readonly System.Collections.Generic.List<double> intervals=new System.Collections.Generic.List<double>();
     readonly StringBuilder trialLog=new StringBuilder();
     double trialStart,lastPresentation;
@@ -20,7 +20,7 @@ partial class Game {
         });
     }
     void BeginTrial(){
-        bathymetry=false;
+        bathymetry=false;cachedPanel=0;
         if(trialIndex==0||trialIndex==9){
             season=3;SelectWater(4);StartTrip();SetGear(7);upgrades[4]=1;
             px=760;py=408;BeginWait();
@@ -34,9 +34,12 @@ partial class Game {
             for(int j=0;j<5;j++)holes.Add(new Hole(360+j*146,398+j%2*104){number=j+1,flag=j==1?0:50});
         }else{
             season=1;SelectWater(0);StartTrip();bathymetry=trialIndex==4;menu=trialIndex==5||trialIndex==8;
+            if(trialIndex==2){weather=2;wind=4;hour=12;}
             if(trialIndex==6)PanelMode(1);
             if(trialIndex==7)PanelMode(3);
             if(trialIndex==8)PanelMode(4);
+            if(trialIndex==10)PanelMode(5);
+            if(trialIndex==11){bathymetry=true;hour=Sunrise;weather=2;wind=4;}
         }
         trialStart=previous=watch.Elapsed.TotalSeconds;
         lastPresentation=0;deliveredMoves=0;intervals.Clear();
@@ -61,40 +64,60 @@ partial class Game {
         BeginTrial();return true;
     }
     protected override bool ShowWithoutActivation {get{return loopTest;}}
+    void PrepareTrial(){
+        Directory.CreateDirectory("tests");
+        savePath=Path.GetFullPath("tests/benchmark-profile.txt");
+        FormBorderStyle=FormBorderStyle.None;
+        ClientSize=new Size(1920,1080);
+        showFPS=true;
+    }
     void FrameTrial(){
         loopTest=true;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
-        FormBorderStyle=FormBorderStyle.None;
+        PrepareTrial();
         Bounds=new Rectangle(-5000,-5000,1920,1080);
         trialLog.AppendLine("Offscreen "+ClientSize.Width+"x"+ClientSize.Height+" / queued mouse movement / 0.5s warmup per scene");
-        showFPS=true;BeginTrial();
+        BeginTrial();
         StartLoop();Application.Run(this);
     }
     void Benchmark(){
+        // An actual 1080p destination DC rather than a hidden form (whose
+        // clipped paint could be discarded). Timings are uncapped render and
+        // GDI present costs, not the physical refresh rate of the monitor.
+        const int warmup=6,samples=40;
         var report=new StringBuilder();
         try{
-            season=3;SelectWater(4);StartTrip();SetGear(7);upgrades[4]=1;
-            px=760;py=385;BeginWait();
-            for(int j=0;j<800;j++){Step(.016);if(state!=Play.Wait)BeginWait();}
-            foreach(bool combat in new[]{false,true}){
-            report.AppendLine(combat?"Fight":"Sonar");
-            if(combat){season=2;SelectWater(0);StartTrip();SetGear(2);TrialFight(4100,16);turnIn=.09;}
-            foreach(int width in new[]{1440,1920}){
-                ClientSize=new Size(width,width*9/16);
-                using(Graphics dst=CreateGraphics()){
-                    for(int i=0;i<32;i++){
-                        mx=640+(int)(270*Math.Cos(i*.14));my=395+(int)(100*Math.Sin(i*.13));
-                        Step(.016);
-                        var timer=Stopwatch.StartNew();
-                        OnPaint(new PaintEventArgs(dst,ClientRectangle));
-                        if(i==1||i==31)report.AppendLine(width+" / "+i+" / "+timer.Elapsed.TotalMilliseconds+" ms");
-                        if(i>=2)sumMs+=timer.Elapsed.TotalMilliseconds;
+            PrepareTrial();
+            if(ClientSize!=new Size(1920,1080))throw new InvalidOperationException("1080p client unavailable");
+            using(var target=new DibSurface(1920,1080))
+            using(var image=target.dc==IntPtr.Zero?target.AsBitmap():null)
+            using(var dst=image==null?Graphics.FromHdc(target.dc):Graphics.FromImage(image)){
+                string worst="";double worstP95=0;int slow=0;
+                var costs=new double[samples];
+                report.AppendLine("1920x1080 uncapped, mean/p95 ms, 6 warm frames + 40 moving frames per scene");
+                for(trialIndex=0;trialIndex<trialNames.Length;trialIndex++){
+                    BeginTrial();
+                    double sum=0;
+                    for(int i=-warmup;i<samples;i++){
+                        long begin=Stopwatch.GetTimestamp();
+                        int x=955+(int)(420*Math.Cos(i*.14)),y=578+(int)(186*Math.Sin(i*.13));
+                        OnMouseMove(new MouseEventArgs(MouseButtons.None,0,x,y,0));
+                        Step(1.0/60);
+                        using(var paint=new PaintEventArgs(dst,ClientRectangle))OnPaint(paint);
+                        double ms=(Stopwatch.GetTimestamp()-begin)*1000.0/Stopwatch.Frequency;
+                        if(i<0)continue;
+                        costs[i]=ms;sum+=ms;
+                        if(ms>1000.0/60)slow++;
                     }
-                    report.AppendLine("mean "+width+" "+(sumMs/30).ToString("F2")+" ms");sumMs=0;
+                    Array.Sort(costs);double p95=costs[(int)Math.Ceiling(samples*.95)-1];
+                    if(p95>worstP95){worstP95=p95;worst=trialNames[trialIndex];}
+                    if(trialIndex%3!=0)report.Append("  |  ");
+                    report.AppendFormat("{0}: {1:F2}/{2:F2}",trialNames[trialIndex],sum/samples,p95);
+                    if(trialIndex%3==2)report.AppendLine();
                 }
+                report.AppendFormat("1920x1080 worst p95 {0:F2} ms ({1}); >16.67 ms: {2}/{3} frames.",
+                    worstP95,worst,slow,samples*trialNames.Length);
             }
-            }
-        }catch(Exception e){report.AppendLine(e.ToString());}
+        }catch(Exception e){report.AppendLine("Benchmark failed: "+e);}
         File.WriteAllText("tests/bench.txt",report.ToString());
     }
-    double sumMs;
 }

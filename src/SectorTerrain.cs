@@ -96,9 +96,9 @@ partial class Game {
     // Water and sector are explicit so previews never switch the active trip.
     static double SectorDepthAt(int water,int sector,double x,double y){
         sector=ValidTerrainSector(sector);
-        if(sector==0)return LegacyDepthAt(water,x,y);
+        if(sector==0)return OffshoreRelief(water,sector,x,y,LegacyDepthAt(water,x,y));
         SectorBed bed=sectorBeds[water][sector-1];
-        double u=Clamp((x-110)/1060,0,1),t=Clamp((574-y)/210,0,1);
+        double u=(x-110)/1060,t=Clamp((574-y)/210,0,1);
         double wave=Math.Sin(u*6.28+water*.71+sector*.79);
         double bank=bed.Bank+bed.Bend*(u-.5)+.058*wave;
         if(sector==1)bank+=.12*4*u*(1-u);
@@ -117,7 +117,38 @@ partial class Game {
             d+=bed.Rock*ridge*SectorEase((t-.12)*2.8);
         }
         foreach(Basin b in bed.Marks)d+=(b.max-d)*b.Influence(x,y);
-        return Math.Max(.46,d);
+        return OffshoreRelief(water,sector,x,y,Math.Max(.46,d));
+    }
+
+    // Retain every original surveyed coordinate. Outside it, continue the
+    // shelves into a meandering inshore gutter, outer reef and side pockets.
+    // These are world depths, not a rescaling of the old map bitmap.
+    static double OffshoreRelief(int water,int sector,double x,double y,double z){
+        if(y>=366&&y<=574&&x>=109&&x<=1171)return z;
+        double phase=water*1.71+sector*2.35;
+        double span=sector==0?scaleDepth[water]*5:sectorBeds[water][sector-1].Offshore;
+        double edge=SectorEase(Math.Max(109-x,x-1171)/109);
+        if(edge>0){
+            double pocket=.14*Math.Cos(y*.042+phase+x*.009)+.07*Math.Sin(y*.073+x*.016+phase);
+            z+=Math.Min(span,z*1.6)*pocket*edge;
+        }
+        if(y>574){
+            double t=(y-574)/145;
+            double channel=.59+.19*Math.Sin(x*.009+phase)+.075*Math.Cos(x*.022-phase);
+            double offset=(t-channel)/(.19+.06*Math.Sin(phase+x*.014));
+            double width=.33+.24*Math.Cos(x*.012+phase);
+            double near=.55+span*(.063+.041*Math.Sin(phase+x*.018+t*5)+width*Math.Exp(-offset*offset));
+            z+=(near-z)*SectorEase(t*2.45);
+        }else if(y<366){
+            // Begin the blend just before the old offshore sample reaches
+            // t=1. Otherwise an exact integer plateau paints a ruler-straight
+            // false isoline across the whole view on e.g. Baikal's 8 m bed.
+            double t=(366-y)/106;
+            double crest=.59+.2*Math.Sin(x*.014+phase)+.08*Math.Cos(x*.031+phase);
+            double shelf=.5+.2*Math.Cos(x*.009-phase+t*2)+.16*Math.Sin(x*.024+phase+t*4);
+            z+=(.51+span*shelf-z)*SectorEase(t*(1.14+.56*crest));
+        }
+        return Math.Max(.46,z);
     }
 
     static Basin[] SectorDepthMarks(int water,int sector){
@@ -132,10 +163,15 @@ partial class Game {
         sector=ValidTerrainSector(sector);
         if(sectorDepthRanges[water,sector,1]<=0){
             double lo=double.MaxValue,hi=0;
-            for(int y=366;y<=574;y+=4)
-            for(int x=109;x<=1171;x+=9){
-                double z=SectorDepthAt(water,sector,x,y);
-                lo=Math.Min(lo,z);hi=Math.Max(hi,z);
+            var open=WaterFootprint.For(water,sector,false);
+            var winter=WaterFootprint.For(water,sector,true);
+            for(int x=0;x<WaterFootprint.Width;x+=8){
+                int first=Math.Min(open.Top[x],winter.Top[x]);
+                int last=Math.Max(open.Bottom[x],winter.Bottom[x]);
+                for(int y=first;y<=last;y+=4){
+                    double z=SectorDepthAt(water,sector,x,y);
+                    lo=Math.Min(lo,z);hi=Math.Max(hi,z);
+                }
             }
             foreach(Basin b in SectorDepthMarks(water,sector)){
                 double z=SectorDepthAt(water,sector,b.x,b.y);

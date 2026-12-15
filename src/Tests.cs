@@ -159,6 +159,7 @@ partial class Game{
             using(var diet=new Game(true))diet.BaitPreferenceTests(report);
             using(var rhythm=new Game(true))rhythm.FishRhythmTests(report);
             using(var terrain=new Game(true))terrain.SectorTerrainTests(report);
+            using(var footprint=new Game(true))footprint.WaterFootprintTests(report);
             using(var travel=new Game(true))travel.SectorTravelTests(report);
             using(var landscapes=new Game(true))landscapes.LandscapeTests(report);
             using(var rods=new Game(true))rods.MultipleRodTests(report);
@@ -166,9 +167,20 @@ partial class Game{
             using(var hud=new Game(true))hud.CinematicHudTests(report);
             using(var progression=new Game(true))progression.ProgressionTests(report);
             DisplayTests(report);
+            string[] windowsBench=null;
+            // Keep hardware timing out of correctness gates, but produce
+            // real native GDI measurements in the Windows verification job.
+            if(Environment.OSVersion.Platform==PlatformID.Win32NT){
+                using(var perf=new Game(true))perf.Benchmark();
+                if(File.Exists("tests/bench.txt"))windowsBench=File.ReadAllLines("tests/bench.txt");
+            }
             TrophyTests(report);
             using(var commerce=new Game(true))commerce.CommerceTests(report);
             using(var angler=new Game(true))angler.AnglerProfileTests(report);
+            if(windowsBench!=null){
+                report.AppendLine("Native Windows rendering benchmark (VM, uncapped):");
+                foreach(string line in windowsBench.Skip(Math.Max(0,windowsBench.Length-6)))report.AppendLine(line);
+            }
             report.AppendLine("PASS");
         }catch(Exception e){report.AppendLine(e.ToString());Environment.ExitCode=1;}
         File.WriteAllText("tests/report.txt",report.ToString());

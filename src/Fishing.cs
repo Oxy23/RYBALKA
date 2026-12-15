@@ -44,10 +44,23 @@ partial class Game {
         ClearRodStations();
         menu=false;overlay=0;paused=false;note="";notice=0;feedCount=5;feedLife=0;
         hour=new[]{10.0,6.0,8.0,11.0}[season];weather=Winter?2:0;wind=1.4;
-        feetX=640;feetY=570;ResetSectorTrip();NewSpot();ax=season==0?615:spotX;ay=season==0?536:spotY;
+        feetX=640;feetY=570;ResetSectorTrip();NewSpot(true);ax=season==0?615:spotX;ay=season==0?536:spotY;
         SetGear(BagAvailable(preferredMethod)?preferredMethod:Sea?9:new[]{0,0,2,6}[season]);state=Play.Ready;held=false;elapsed=0;Save();
     }
-    void NewSpot(){spotX=480+rand.Next(536);spotY=389+rand.Next(139);spotTime=38+rand.Next(35);}
+    void NewSpot(bool arrival=false){
+        // Keep the first hint within an easy cast on starter gear. Subsequent
+        // feeding activity can move out to any part of the full surface.
+        if(arrival){
+            spotX=480+rand.Next(536);spotY=389+rand.Next(139);
+            SnapToWater(ref spotX,ref spotY);
+        }else{
+            var surface=LakeSurface;
+            int x=52+rand.Next(WaterFootprint.Width-104);
+            spotX=x;
+            spotY=rand.Next(surface.Top[x]+12,surface.Bottom[x]-11);
+        }
+        spotTime=38+rand.Next(35);
+    }
     void PassTime(){
         if(menu||state!=Play.Ready||overlay!=0)return;
         if(HasWetParkedRods()){Tell("Сначала смотайте удочки на F5–F7.");return;}
@@ -221,7 +234,9 @@ partial class Game {
             double err=power-Goal;
             if(elapsed<.19)err=(rand.NextDouble()-.5)*.32;
             perfect=Math.Abs(err)<(lowCast?.064:.096);
-            px=Clamp(ax+(perfect?0:err*(ax-640)*.84)+wind*(lowCast?1.2:5.5),110,1170);py=Clamp(ay-(perfect?0:err*212),366,572);
+            px=ax+(perfect?0:err*(ax-640)*.84)+wind*(lowCast?1.2:5.5);
+            py=ay-(perfect?0:err*212);
+            SnapToWater(ref px,ref py);
             state=Play.Air;elapsed=0;Sound(0);
         }
     }
@@ -295,7 +310,9 @@ partial class Game {
             if(dx!=0||dy!=0){
                 state=Play.Ready;
                 double speed=dt*(ShiftHeld?340:178)/Math.Sqrt(dx*dx+dy*dy);
-                ax=feetX=Clamp(feetX+dx*speed,111,1168);ay=feetY=Clamp(feetY+dy*speed,368,570);
+                feetX+=dx*speed;feetY+=dy*speed;
+                SnapToWater(ref feetX,ref feetY);
+                ax=feetX;ay=feetY;
             }
         }
         elapsed+=dt;
@@ -305,7 +322,10 @@ partial class Game {
                 if(d<6+dt*260){
                     feetX=ax=px;feetY=ay=py;state=Play.Ready;held=false;elapsed=0;
                     Tell(Near(px,py)==null?"На месте. Зажмите ЛКМ или пробел для бурения.":"У лунки   •   ЛКМ или пробел");
-                }else{feetX+=(px-feetX)*dt*260/d;feetY+=(py-feetY)*dt*260/d;}
+                }else{
+                    feetX+=(px-feetX)*dt*260/d;feetY+=(py-feetY)*dt*260/d;
+                    SnapToWater(ref feetX,ref feetY);
+                }
                 break;
             case Play.Charge: power=1-Math.Abs((elapsed*1.03)%2-1);break;
             case Play.Air: if(elapsed>(lowCast?.37:.59))BeginWait();break;
@@ -333,17 +353,18 @@ partial class Game {
             lineLeft-=dt*(method==2||method==3?.085:.16)*(1+ReelBoost)*ReelPace;
             if(method!=2&&method!=3){
                 double k=Math.Min(1,dt*.16*ReelPace/Math.Max(.01,lineLeft));
-                px+=(640-px)*k;py+=(572-py)*k;
+                px+=(640-px)*k;py+=(LandingY-py)*k;
             }
         }
         if(method==2||method==3){
             if(method==2){
-                castX=Clamp(castX+dt*sidePull*23,116,1164);
+                castX+=dt*sidePull*23;
+                SnapToWater(ref castX,ref castY);
                 lureDepth=SurfacePlug?Clamp(lureDepth+(.095-lureDepth)*Math.Min(1,dt*4.6),.07,.23):
                     Clamp(lureDepth+dt*((held?-.49*ReelPace:1.12*BaitSinkModifier(bait))-Clamp(raiseSpeed*.002,-1.2,1.2)),.35,b);
                 effort=held?(actionAge<1.6?1.08:.62):actionAge<2.6?1.44:0;
             }
-            px=640+(castX-640)*lineLeft;py=556+(castY-556)*lineLeft;
+            px=640+(castX-640)*lineLeft;py=LandingY+(castY-LandingY)*lineLeft;
         }
         if(method==3||method==9){
             double target=b;
@@ -352,16 +373,17 @@ partial class Game {
         }
         if(method==4){
             slack=Math.Max(0,slack+dt*(held?-.95*ReelPace:.18+Math.Abs(wind)*.022));lineLeft-=dt*.049;
-            px=Clamp(px+dt*(wind*4+8+CurrentSpeed),116,1164);
+            px+=dt*(wind*4+8+CurrentSpeed);
             effort=slack<.72&&actionAge<3?1.4:.14;
             if(slack>1){Miss("Слишком много слабины. Подтягивайте шнур чаще.");return;}
         }
         if(method==0||method==5||method==1||method==10){
-            px=Clamp(px+(method==0?wind*.9+CurrentSpeed:0)*dt,116,1164);
+            if(method==0)px+=(wind*.9+CurrentSpeed)*dt;
             lureDepth=method==1||method==10?b:Math.Min(depth,b);
             if(LivePresentation)effort=.95;
             if(held)effort*=.1;
         }
+        SnapToWater(ref px,ref py);
         lureDepth=Math.Min(lureDepth,LakeDepth(px,py));
         if(lineLeft<=0){ResetRod();Tell("Леска смотана. Выберите точку нового заброса.");return;}
         double intensity=LivePresentation?.014:ActiveLure?(method==9?.065:.089):.124;

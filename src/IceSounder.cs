@@ -12,12 +12,17 @@ partial class Game {
     const int SounderWidth=240, SounderHeight=320;
     const int EchoLeft=0, EchoRight=202, EchoTop=23, EchoBed=266;
     const int EchoLiveX=207, EchoLiveW=32;
+    const int LureAqua=0x65f4ff,LureFaint=0x2bd0e1;
     const float SounderX=1008, SounderY=333, SounderShear=-.123f, SounderTilt=.049f;
+    const int CaseX=927,CaseY=309,CaseWidth=393,CaseHeight=376;
     static readonly int[] SounderScale={0,1,2,3,5};
     static readonly Lazy<Bitmap> SounderShell=new Lazy<Bitmap>(LoadSounderShell);
     Bitmap sounderFrame;
     int[] sounderRaster;
     int sounderLogStamp=-1,sounderZoomStamp,sounderGainStamp;
+    int sounderFrameVersion,sounderPresentedVersion=-2;
+    Bitmap sounderCase,sounderComposite;
+    float sounderCaseScale;
     double sounderDepthStamp;
 
     static Bitmap LoadSounderShell(){
@@ -46,8 +51,7 @@ partial class Game {
         Hit(sx,sy,w,h,action);
         return Over(sx,sy,w,h);
     }
-    void DrawIceSounder(){
-        var original=g.Save();
+    void PaintSounderCase(){
         g.SmoothingMode=SmoothingMode.AntiAlias;
         // The soft contact on the snow and cable stay in world orientation.
         for(int i=0;i<13;i++)
@@ -59,12 +63,6 @@ partial class Game {
             g.DrawBezier(cable,1172,554,1246,552,1282,596,1315,632);
             g.DrawBezier(gloss,1172,552,1246,550,1282,594,1315,630);
         }
-        // The LCD itself cycles Z; sensitivity and power are physical keys.
-        bool displayOver=SounderControl(113,131,150,194,SwitchZoom);
-        bool less=SounderControl(59,263,52,39,()=>sensitivity=Math.Max(1,sensitivity-1));
-        bool power=SounderControl(113,263,55,39,()=>sonarOn=!sonarOn);
-        bool more=SounderControl(168,263,52,39,()=>sensitivity=Math.Min(5,sensitivity+1));
-
         using(var local=new Matrix(1,SounderTilt,SounderShear,1,SounderX,SounderY))
             g.MultiplyTransform(local);
         g.InterpolationMode=InterpolationMode.Bilinear;
@@ -79,14 +77,66 @@ partial class Game {
             Txt("−",60,263,20,0xffffff,true);Txt("●",114,263,17,0xffffff,true);Txt("+",168,263,20,0xffffff,true);
         }
         Box(39,37,148,187,0x05080d);
-        if(sonarOn){
-            RefreshSounderFrame();
-            g.DrawImage(sounderFrame,new Rectangle(39,37,148,187),
+    }
+    void SounderLayers(float scale){
+        if(sounderCase==null||sounderCaseScale!=scale){
+            if(sounderCase!=null){
+                sounderCase.Dispose();sounderComposite.Dispose();
+            }else Disposed+=delegate{sounderCase.Dispose();sounderComposite.Dispose();};
+            sounderCaseScale=scale;
+            int width=(int)Math.Ceiling(CaseWidth*scale),height=(int)Math.Ceiling(CaseHeight*scale);
+            sounderCase=new Bitmap(width,height,PixelFormat.Format32bppPArgb);
+            sounderComposite=new Bitmap(width,height,PixelFormat.Format32bppPArgb);
+            var original=g;
+            using(var target=Graphics.FromImage(sounderCase)){
+                try{
+                    g=target;
+                    g.ScaleTransform(scale,scale);g.TranslateTransform(-CaseX,-CaseY);
+                    PaintSounderCase();
+                }finally{g=original;}
+            }
+            sounderPresentedVersion=-2;
+        }
+        if(!sonarOn)return;
+        RefreshSounderFrame();
+        if(sounderPresentedVersion==sounderFrameVersion)return;
+        // Native-scale case, add the small tilted LCD only on acoustic updates.
+        // The normal paint pass then does a single unscaled alpha blit.
+        using(var target=Graphics.FromImage(sounderComposite)){
+            target.CompositingMode=CompositingMode.SourceCopy;
+            target.DrawImageUnscaled(sounderCase,0,0);
+            target.CompositingMode=CompositingMode.SourceOver;
+            target.ScaleTransform(scale,scale);target.TranslateTransform(-CaseX,-CaseY);
+            using(var local=new Matrix(1,SounderTilt,SounderShear,1,SounderX,SounderY))
+                target.MultiplyTransform(local);
+            target.InterpolationMode=InterpolationMode.Bilinear;
+            target.PixelOffsetMode=PixelOffsetMode.Half;
+            target.DrawImage(sounderFrame,new Rectangle(39,37,148,187),
                 new Rectangle(0,0,SounderWidth,SounderHeight),GraphicsUnit.Pixel);
         }
-        if(less||power||more)
-            Tile((less?59:power?113:168)-22,247,44,31,0xa7ddfb,54,7);
+        sounderPresentedVersion=sounderFrameVersion;
+    }
+    void DrawIceSounder(){
+        // The LCD itself cycles Z; sensitivity and power are physical keys.
+        bool displayOver=SounderControl(113,131,150,194,SwitchZoom);
+        bool less=SounderControl(59,263,52,39,()=>sensitivity=Math.Max(1,sensitivity-1));
+        bool power=SounderControl(113,263,55,39,()=>sonarOn=!sonarOn);
+        bool more=SounderControl(168,263,52,39,()=>sensitivity=Math.Min(5,sensitivity+1));
+        float[] viewport;
+        using(var transform=g.Transform)viewport=transform.Elements;
+        SounderLayers(viewport[0]);
+        var original=g.Save();
+        g.ResetTransform();
+        g.DrawImageUnscaled(sonarOn?sounderComposite:sounderCase,
+            (int)Math.Round(viewport[4]+CaseX*viewport[0]),(int)Math.Round(viewport[5]+CaseY*viewport[3]));
         g.Restore(original);
+        if(less||power||more){
+            original=g.Save();
+            using(var local=new Matrix(1,SounderTilt,SounderShear,1,SounderX,SounderY))
+                g.MultiplyTransform(local);
+            Tile((less?59:power?113:168)-22,247,44,31,0xa7ddfb,54,7);
+            g.Restore(original);
+        }
         // No permanent helper panel obscures the ice. Lure range follows
         // slant distance, not just vertical depth, as in the original game.
         if(displayOver||less||more||power){
@@ -105,6 +155,7 @@ partial class Game {
         }
         if(sounderLogStamp==logCount&&sounderZoomStamp==zoomMode&&
            sounderGainStamp==sensitivity&&sounderDepthStamp==baseDepth)return;
+        sounderFrameVersion++;
         sounderLogStamp=logCount;sounderZoomStamp=zoomMode;
         sounderGainStamp=sensitivity;sounderDepthStamp=baseDepth;
         // Contrast and positions follow the standard winter palette: whole
@@ -127,10 +178,15 @@ partial class Game {
             double strength=fishPower[k]*(sensitivity+1);
             if(fishLog[k]>0&&Math.Round(strength)>0)
                 SounderTrace(fishLog,k,i,x,top,bottom,strength/4.0,1,0);
-            double returning=returnLog[k]*(.46+sensitivity*.18);
-            if(returning>=.095)SounderTrace(lureLog,k,i,x,top,bottom,returning*.48,0,0);
         }
         SounderOverlays(top,bottom);
+        // Keep the accepted tackle echo distinguishable from the bottom and
+        // fish. Plot only actual returns, retaining breaks when it leaves the beam.
+        for(int i=samples-1;i>=0;i--){
+            int k=(logCount-1-i)%lureLog.Length;
+            int x=EchoRight-i*(EchoRight-EchoLeft)/(lureLog.Length-1);
+            PlotLureEcho(k,i,x,top,bottom);
+        }
         var bounds=new Rectangle(0,0,SounderWidth,SounderHeight);
         var bits=sounderFrame.LockBits(bounds,ImageLockMode.WriteOnly,PixelFormat.Format32bppPArgb);
         try{Marshal.Copy(sounderRaster,0,bits.Scan0,sounderRaster.Length);}
@@ -181,17 +237,57 @@ partial class Game {
         EchoRect(EchoLiveX,EchoBed+21,EchoLiveW,2,0x25629f);
     }
     static int SonarLevel(double strength){
-        return strength<.14?0x344ee6:strength<.26?0x209dff:strength<.43?0x3bdcf7:
-               strength<.56?0x80e4ff:strength<.70?0xff9224:strength<.86?0xffce22:0xfffa68;
+        return strength<.14?0x344ee6:strength<.26?0x7365ed:strength<.43?0xa489ff:
+               strength<.56?0xe1b4ff:strength<.70?0xff9224:strength<.86?0xffce22:0xfffa68;
     }
     static int EchoRow(double z,double top,double bottom){
         return EchoTop+(int)Math.Round((EchoBed-EchoTop)*(z-top)/(bottom-top));
+    }
+    bool LureEchoInBeam(int k,double bottom){
+        return lureLog[k]>0&&lureLog[k]<=bottom+.046&&returnLog[k]>=.095;
+    }
+    int LureBandRow(double z,double top,double bottom){
+        // A 4-pixel mark must not disappear against the surface or the bed.
+        return Math.Max(EchoTop+2,Math.Min(EchoBed-2,EchoRow(z,top,bottom)));
+    }
+    void LureBand(int x,int y,int width,int core){
+        EchoRect(x,y-2,width,4,0x236b82);
+        EchoRect(x,y-1,width,3,core);
+    }
+    void PlotLureEcho(int k,int age,int x,double top,double bottom){
+        if(!LureEchoInBeam(k,bottom))return;
+        double range=lureLog[k];
+        double intensity=returnLog[k]*(.46+sensitivity*.18);
+        int core=intensity>=.45?LureAqua:LureFaint;
+        // Leave the far edge free for a fish returning from the same range.
+        if(age==0)LureBand(EchoLiveX+2,LureBandRow(range,0,bottom),EchoLiveW-9,core);
+        if(range<top)return; // A bottom magnification must not fake shallow targets.
+        int y=LureBandRow(range,top,bottom),x2=x,y2=y;
+        if(age>0){
+            int next=(k+1)%lureLog.Length;
+            if(LureEchoInBeam(next,bottom)&&lureLog[next]>=top){
+                int row=LureBandRow(lureLog[next],top,bottom);
+                if(Math.Abs(row-y)<80){
+                    y2=row;
+                    x2=EchoRight-(age-1)*(EchoRight-EchoLeft)/(lureLog.Length-1);
+                }
+            }
+        }
+        if(y2==y){
+            LureBand(x,y,Math.Min(EchoRight-x+1,x2-x+2),core);
+            return;
+        }
+        int steps=Math.Max(x2-x,Math.Abs(y2-y));
+        for(int t=0;t<=steps;t++){
+            int xx=x+(x2-x)*t/steps,yy=y+(y2-y)*t/steps;
+            LureBand(xx,yy,xx==EchoRight?1:2,core);
+        }
     }
     void SounderTrace(double[] log,int k,int age,int x,double top,double bottom,double gain,int kind,int slot){
         double range=log[k];
         if(range<=0||range>bottom+.046)return;
         int colour=SonarLevel(gain);
-        int thickness=kind==0?1+(int)(gain*3):1+(int)(Math.Min(1.2,gain)*3);
+        int thickness=1+(int)(Math.Min(1.2,gain)*3);
         if(age==0){
             int liveY=EchoRow(range,0,bottom);
             EchoRect(EchoLiveX,liveY-thickness-1,EchoLiveW,2*thickness+3,0x133daf);
@@ -209,8 +305,7 @@ partial class Game {
         if(age>0){
             int next=(k+1)%log.Length;
             double near=log[next];
-            bool join=kind==0?returnLog[next]*(.46+sensitivity*.18)>=.095:
-                kind==1?Math.Round((sensitivity+1)*fishPower[next])>0:
+            bool join=kind==1?Math.Round((sensitivity+1)*fishPower[next])>0:
                 bottomGainLog[slot][next]*(.48+sensitivity*.20)>=.12;
             if(join&&near>0&&near>=top&&near<=bottom+.046){
                 int r=EchoRow(near,top,bottom);
@@ -272,10 +367,10 @@ partial class Game {
         Txt(metres,9,61,40,0x000000,false,0);
         Txt(metres,8,59,40,0xb7e33d,false,0);
         Txt(sensitivity.ToString(),9,247,16,0x64bfff,true);
-        double range=Math.Sqrt(lureDepth*lureDepth+across*across);
-        string lure=EchoGain(across,lureDepth)*(.46+sensitivity*.18)<.095?"Вне луча":
-            range<top?"Выше окна":N(range)+" м";
+        int k=logCount>0?(logCount-1)%lureLog.Length:0;
+        string lure=logCount<=0?"—":!LureEchoInBeam(k,bottom)?"Вне луча":N(lureLog[k])+" м";
         Txt("Зум · Z",6,308,16,0xeab036,false,1,85);
-        Txt(lure,177,308,17,0x98def5,true,1,116);
+        Box(117,307,11,3,LureAqua);
+        Txt(lure,134,308,17,LureAqua,false,1,104);
     }
 }

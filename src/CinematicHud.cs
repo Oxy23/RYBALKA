@@ -29,7 +29,8 @@ partial class Game {
         if(state==Play.Ready||state==Play.Charge)HudAim();
         if(state==Play.Fight)HudFight();
         else{
-            HudTackle();
+            if(Surveying)hudEquipment=false;
+            else HudTackle();
             HudAction();
         }
         HudHeader();
@@ -248,11 +249,15 @@ partial class Game {
         else if(depthInfo)extra="Спуск  "+N(depth)+" м";
         else if(lineInfo)extra=method==4?"Слабина  "+(int)(slack*100)+"%":"Приманка  "+N(lureDepth)+" м   ·   Леска  "+(int)(lineLeft*100)+"%";
         int h=extra.Length>0?96:70;
-        int y=702-h;
+        // Winter overview: keep the clickable tackle above the ice. A hover
+        // over a near-shore point must never open the settings drawer.
+        bool overIce=Winter&&!CloseIce;
+        int y=overIce?85:702-h;
         if(extra.Length>0)width=Math.Max(width,(int)g.MeasureString(extra,Face(14)).Width+24);
         if(Over(16,y,width,h)&&!held)hudEquipment=true;
         else if(!Over(8,GearTop-5,314,712-GearTop)||held)hudEquipment=false;
-        if(close)hudEquipment=false;
+        if(close||overIce)hudEquipment=false;
+        if(overIce&&hudTray)return;
         Glass(16,y,width,h,14,HudGraphite,hudEquipment?221:178,HudWhite,19);
         Txt(depthName,26,y+19,18,HudWhite,false,0);
         Txt(depthValue,a,y+19,18,HudLime);
@@ -294,7 +299,8 @@ partial class Game {
             return;
         }
         if(state==Play.Charge||state==Play.Drill){
-            const int x=475,y=672,w=330;
+            const int x=475,w=330;
+            int y=(state==Play.Drill?py:ay)>543?192:672;
             Glass(x-17,y-49,w+34,75,14,HudGraphite,226,HudWhite,39);
             if(state==Play.Charge){
                 Txt((lowCast?"Низкий":"Высокий")+" заброс · отпустите в зелёной зоне",640,y-27,15,HudWhite,true,1,w);

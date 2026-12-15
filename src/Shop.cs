@@ -395,10 +395,10 @@ partial class Game{
     }
     void ShopDisplayArt(int slot,int id,int x,int y,int w,int h){
         if(slot<6){
-            RodPortrait(slot,id,x+9,y+8,w-18,h-16);
+            TackleThumbnail(slot,id,x+9,y+8,w-18,h-16);
             return;
         }
-        TacklePortrait(slot,id,x+9,y+10,w-18,h-18);
+        TackleThumbnail(slot,id,x+9,y+10,w-18,h-18);
     }
     void ShopCard(){
         bool has=Owns(tab,item),isLine=tab==LineSlot,sell=ShopCanBuy(tab,item),locked=ShopLevelLocked(tab,item);
@@ -495,7 +495,7 @@ partial class Game{
             int qty=ShopCartQuantity(slot,level);
             bool locked=ShopLevelLocked(slot,level);
             FieldPanel(83,y,728,45,Over(83,y,728,45)?FieldRaised:FieldSlate,227,7);
-            TacklePortrait(slot,level,91,y+2,57,38);
+            TackleThumbnail(slot,level,91,y+2,57,38);
             Txt(ItemName(slot,level),165,y+14,15,StoreText,false,0,282);
             Txt(locked?category[slot]+"   •   "+ShopLevelNotice(slot,level):category[slot],165,y+32,11,locked?StoreLocked:StoreMuted,false,0,282);
             Txt(Cost(slot,level)*qty+" мон.",580,y+21,15,StoreText,true);

@@ -25,20 +25,20 @@ partial class Game {
         }
     }
     void MovePoint(MouseEventArgs e){
-        mx=(int)((e.X-ox)/ratio);my=(int)((e.Y-oy)/ratio);
+        mx=(int)Math.Floor((e.X-ox)/ratio);my=(int)Math.Floor((e.Y-oy)/ratio);
         if(!menu&&!paused&&overlay==0&&(state==Play.Ready||state==Play.Charge)&&OnWater){
             // Opening a rod selector or adjusting tackle must not change the selected cast.
-            if(state==Play.Ready&&OverHudControls)return;
+            if(state==Play.Ready&&(OverHudControls||buttons.Exists(b=>b.Item1.Contains(mx,my))))return;
             ax=mx;ay=my;
         }
     }
-    bool OnWater{get{return mx>=109&&mx<=1171&&my>=366&&my<=572;}}
+    bool OnWater{get{return LakeSurface.Contains(mx,my);}}
     void ClickGame(){
         for(int i=buttons.Count-1;i>=0;i--)if(buttons[i].Item1.Contains(mx,my)){
             Sound(0);buttons[i].Item2();Invalidate();return;
         }
         if(menu||paused||overlay!=0||state==Play.Result)return;
-        if(state==Play.Ready&&!OnWater){Tell("Выберите точку ближе к центру водоёма");return;}
+        if(state==Play.Ready&&!OnWater){Tell(Winter?"Выберите точку на льду":"Выберите точку на воде");return;}
         Press();
     }
     void Hit(int x,int y,int w,int h,Action a){buttons.Add(Tuple.Create(new Rectangle(x,y,w,h),a));}
@@ -133,9 +133,7 @@ partial class Game {
     void BeginViewport(Graphics target,float scale,int x0,int y0,Bitmap source){
         g=target;g.ResetTransform();g.ResetClip();
         g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
-        g.CompositingMode=CompositingMode.SourceCopy;
-        g.DrawImageUnscaled(source,0,0);
-        g.CompositingMode=CompositingMode.SourceOver;
+        RestoreBackdrop(source);
         g.SetClip(new Rectangle(x0,y0,(int)Math.Round(1280*scale),(int)Math.Round(720*scale)));
         g.TranslateTransform(x0,y0);
         g.ScaleTransform(scale,scale);
@@ -149,8 +147,7 @@ partial class Game {
         // Fishing is paused under a dialog. Keep its shaded scene and native-sized
         // illustrations until the page, viewport or selection changes.
         if(dialogBase==null||dialogBase.Width!=width||dialogBase.Height!=height){
-            if(dialogBase!=null)dialogBase.Dispose();
-            dialogBase=new Bitmap(width,height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            SizeBackdrop(ref dialogBase,ref dialogPixels,width,height);
             cachedPanel=0;
         }
         if(cachedPanel!=overlay){
@@ -172,11 +169,11 @@ partial class Game {
         int night=menu?0:(int)((1-Daylight(hour))*145);
         // Keep constant night lighting in the scenery. Dawn and dusk remain animated.
         int scene=(place*4+season)*WaterSectorCount+waterSector+(CloseIce?220:0);
-        int id=scene+512*(tint+(menu?4:mapVisible?8:0)+(night==145?16:0));
+        bool cacheMap=mapVisible&&(night==0||night==145);
+        int id=scene+512*(tint+(menu?4:cacheMap?8:0)+(night==145?16:0));
         int vw=(int)Math.Round(1280*scale),vh=(int)Math.Round(720*scale);
         if(bgId!=id||background==null||background.Width!=width||background.Height!=height){
-            if(background!=null)background.Dispose();
-            background=new Bitmap(width,height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            SizeBackdrop(ref background,ref scenePixels,width,height);
             using(Graphics tmp=Graphics.FromImage(background)){
                 g=tmp;tmp.Clear(C(Ink));
                 tmp.InterpolationMode=InterpolationMode.Bilinear;
@@ -190,7 +187,7 @@ partial class Game {
                 tmp.InterpolationMode=InterpolationMode.Bilinear;
                 tmp.PixelOffsetMode=PixelOffsetMode.Default;
                 if(menu)HomeBackdrop();
-                if(mapVisible)DrawMapLayer();
+                if(cacheMap)DrawMapLayer();
             }
             bgId=id;
         }
@@ -208,12 +205,13 @@ partial class Game {
         if(!Winter){
             using(var crest=new Pen(C(0xe5f2ee),.85f)){
                 for(int i=0;i<65;i++){
-                    int y=355+i*131%245;
-                    if((menu&&y>=447)||(!menu&&bathymetry&&y<=573))continue;
+                    int y=308+i*131%386;
+                    if((menu&&y>=447)||(!menu&&bathymetry))continue;
                     double wave=Math.Sin(clock*(1.15+.09*(i%7))+i*2.42);
                     if(wave<0)continue;
-                    float x=(float)(85+i*737%1110+Math.Sin(i*2.6+clock*.45)*9);
+                    float x=(float)(15+i*737%1226+Math.Sin(i*2.6+clock*.45)*9);
                     float w=(float)(5+i%13)*(y-130)/320f;
+                    if(!LakeSurface.Contains(x,y)||!LakeSurface.Contains(x+w,y))continue;
                     crest.Color=C(0xe5f2ee,(int)(wave*wave*(menu?42:66)));
                     g.DrawBezier(crest,x,y,x+w*.25f,y-.9f,x+w*.7f,y+.8f,x+w,y-.35f);
                 }
@@ -221,10 +219,9 @@ partial class Game {
         }
         if(!menu){
             if(night>0){
-                if(!CloseIce&&bathymetry){
-                    Box(0,0,1280,366,0x06143c,night);Box(0,573,1280,147,0x06143c,night);
-                    Box(0,366,109,207,0x06143c,night);Box(1172,366,108,207,0x06143c,night);
-                }else Box(0,0,1280,720,0x06143c,night);
+                // At dawn and dusk, tint the scene before compositing the chart.
+                Box(0,0,1280,720,0x06143c,night);
+                if(!CloseIce&&bathymetry)DrawMapLayer();
             }
             if(weather==2){
                 for(int i=0;i<99;i++){

@@ -35,8 +35,7 @@ partial class Game {
         double fx=fight?fishX:onIce?IceHoleViewX:state==Play.Ready||state==Play.Charge?ax:px;
         double fy=fight?fishY+(onIce?IceHoleViewY-481:0):onIce?IceHoleViewY:state==Play.Ready||state==Play.Charge?ay:py;
         WristPose wrist=ScenicWrist(onIce,fight);
-        double bendForce=fight?rodFlex:(UsesFloat?0:TakeForce);
-        if(onIce&&!fight)bendForce=Math.Max(bendForce,.13+Math.Max(0,handLift)*.13);
+        double bendForce=Clamp(viewBendSpring,0,1.12);
         PointF[] guides=DrawScenicBlank(wrist,onIce,bendForce,fx,fy,fight);
         DrawScenicGrip(wrist,onIce);
         PointF tip=guides[guides.Length-1];

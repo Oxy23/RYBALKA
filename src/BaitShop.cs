@@ -107,7 +107,7 @@ partial class Game {
         int hitY=Math.Max(ShopGridY,y),endY=Math.Min(720,y+ShopCardH);
         bool over=Over(x,hitY,ShopCardW,endY-hitY),owns=OwnsBait(id);
         StoreTile(x,y,over);
-        BaitPortrait(id,x+11,y+10,ShopCardW-22,92);
+        TackleThumbnail(BagFood,id,x+11,y+10,ShopCardW-22,92);
         StoreTileTitle(foods[id],x+74,y+130);
         Txt(BaitClass(id)+"   ·   "+BaitWeightText(id),x+74,y+161,12,StoreMuted,true,0,134);
         Box(x+11,y+181,126,1,StoreRule);
@@ -139,7 +139,7 @@ partial class Game {
         FieldPanel(80,157,669,390,FieldRaised,226,14);
         FieldPanel(765,157,483,390,FieldInk,227,14);
         Txt(foods[id],414,188,24,StoreText,true,1,596);
-        BaitPortrait(id,118,211,593,261);
+        TackleThumbnail(BagFood,id,118,211,593,261);
         Box(106,486,618,1,StoreRule);
         Txt(BaitClass(id)+"   /   "+BaitWeightText(id),414,513,15,StoreMuted,true,0,599);
         Txt("Совместимые снасти",789,186,19,StoreText,false,0,423);

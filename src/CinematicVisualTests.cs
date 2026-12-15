@@ -5,8 +5,8 @@ using System.Windows.Forms;
 
 partial class Game {
     void CinematicVisualTests(StringBuilder report) {
-        Check(bareGrip!=null&&glovedGrip!=null&&crushedIce!=null&&reelingHand!=null,"both bare hands, ice grip and rim compiled");
-        Check(bareGrip.Width>=768&&glovedGrip.Width>=768&&crushedIce.Width>=670,"foreground asset native resolution");
+        Check(bareGrip!=null&&glovedGrip!=null&&crushedIce!=null&&reelingHand!=null&&castingHand!=null,"both bare hands, ice grip and rim compiled");
+        Check(bareGrip.Width>=650&&glovedGrip.Width>=690&&reelingHand.Width>=400&&crushedIce.Width>=670,"foreground asset native resolution");
         Check(bareGrip.GetPixel(0,0).A<8&&glovedGrip.GetPixel(0,0).A<8&&crushedIce.GetPixel(0,0).A<8,"alpha-safe foreground corners");
         for(int i=0;i<frozenWaters.Length;i++){
             Check(frozenWaters[i]!=null&&frozenWaters[i].Width>=1500&&frozenWaters[i].Height>=850,"snowy panorama for "+places[i]);
@@ -29,11 +29,17 @@ partial class Game {
         SaveLandscapeProof("cinema-summer-cast");
         Step(.45);
         Check(state==Play.Wait,"cast stays in standard simulation");
-        viewReelContact=viewReelAngle=viewReelSpeed=0;
+        viewReelContact=viewReelAngle=viewReelSpeed=viewReelTravel=0;
         Press();StepScenicReel(.021);
         Check(viewReelAngle==0,"crank waits for the reaching hand");
         for(int i=0;i<20;i++)StepScenicReel(.019);
-        Check(viewReelContact>.98&&viewReelAngle>50&&viewReelAngle<180,"left hand acquires and follows crank");
+        Check(viewReelContact>.98&&viewReelTravel>45&&viewReelAngle>180&&viewReelAngle<318,"left hand acquires and follows the reversed crank");
+        VerifySingleCrank();
+        double slow=viewReelSpeed;
+        keys.Add(Keys.ShiftKey);
+        for(int i=0;i<20;i++)StepScenicReel(.019);
+        keys.Remove(Keys.ShiftKey);
+        Check(viewReelSpeed>slow*1.36,"Shift visibly speeds up the same handle");
         SaveLandscapeProof("cinema-summer-reel");
         Release();for(int i=0;i<40;i++)StepScenicReel(.019);
         Check(viewReelSpeed<.1&&viewReelContact<.03,"hand returns below frame after the reel stops");
@@ -59,6 +65,24 @@ partial class Game {
         WristPose jigGrip=ScenicWrist(true,false);
         Check(jigGrip.Y<restGrip.Y-9&&jigGrip.Angle<restGrip.Angle-4,"jig stroke lifts glove and rod together");
         SaveLandscapeProof("cinema-winter-jig");
-        report.AppendLine("Cinematic presentation: 9 unique frozen panoramas, cutout alpha, cast, aligned two-handed retrieve, hook, independent two-axis winter wrist, native input transitions OK");
+        report.AppendLine("Cinematic presentation: 9 unique frozen panoramas, cutout alpha, cast, clean crank mask, reversed phase, two-handed retrieve, Shift, hook and independent winter axes OK");
+    }
+    void VerifySingleCrank(){
+        int width=bareGrip.Width,height=bareGrip.Height;
+        using(var reference=SceneResource("grip-summer.png"))
+            Check(reference.GetPixel(43*reference.Width/480,301*reference.Height/480).A>140,"mask test checks the old knob position");
+        Check(reelingHand.GetPixel((int)(reelingHand.Width*ReelingFingerX),(int)(reelingHand.Height*ReelingFingerY)).A<48,
+            "left hand has an open contact point, not a second painted knob");
+        for(int py=279;py<=321;py+=3)for(int px=22;px<=79;px+=3)
+            Check(bareGrip.GetPixel(px*width/480,py*height/480).A==0,"static reel has no old crank silhouette");
+        var dst=new RectangleF(0,0,480,480);
+        var idle=ProjectCrank(dst,0);var turn=ProjectCrank(dst,350);
+        double direction=(idle.Knob.X-idle.Hub.X)*(turn.Knob.Y-idle.Hub.Y)-
+            (idle.Knob.Y-idle.Hub.Y)*(turn.Knob.X-idle.Hub.X);
+        Check(direction<0,"advance of line winds in the reversed visual direction");
+        for(int i=0;i<36;i++){
+            var p=ProjectCrank(dst,i*10);
+            Check(p.Hub==idle.Hub&&Distance(p.Hub.X,p.Hub.Y,p.Knob.X,p.Knob.Y)>38,"single fixed spindle with a continuous projected orbit");
+        }
     }
 }

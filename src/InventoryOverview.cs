@@ -32,7 +32,6 @@ partial class Game {
         return n==4||n>=7?n:12;
     }
     bool BagCategoryIncludes(int cat){return bagCategory<0||bagCategory==cat||bagCategory==4&&(cat==4||cat>=7);}
-    readonly Dictionary<int,Bitmap> bagOverviewIcons=new Dictionary<int,Bitmap>();
     struct BagEntry {
         public int slot,id;
         public BagEntry(int s,int i){slot=s;id=i;}
@@ -298,24 +297,7 @@ partial class Game {
         DrawBagOverviewIcon(slot,id,x,y,147,61);
     }
     void DrawBagOverviewIcon(int slot,int id,int x,int y,int w,int h){
-        int key=((slot*128+id)*1024+w)*1024+h;
-        Bitmap image;
-        if(!bagOverviewIcons.TryGetValue(key,out image)){
-            if(bagOverviewIcons.Count==0)
-                Disposed+=(sender,args)=>{
-                    foreach(var icon in bagOverviewIcons.Values)icon.Dispose();
-                    bagOverviewIcons.Clear();
-                };
-            image=new Bitmap(w*2,h*2,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-            Graphics live=g;
-            using(var target=Graphics.FromImage(image)){
-                g=target;target.ScaleTransform(2,2);
-                try{TacklePortrait(slot,id,0,0,w,h);}
-                finally{g=live;}
-            }
-            bagOverviewIcons[key]=image;
-        }
-        g.DrawImage(image,x,y,w,h);
+        TackleThumbnail(slot,id,x,y,w,h);
     }
     void BagOverviewScrollbar(int max,int height){
         const int x=1262,w=3,y=117,h=577;

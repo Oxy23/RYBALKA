@@ -192,7 +192,7 @@ partial class Game {
         if(glovedGrip!=null)glovedGrip.Dispose();
         if(crushedIce!=null)crushedIce.Dispose();
         if(reelingHand!=null)reelingHand.Dispose();
-        if(bareCrank!=null)bareCrank.Dispose();
+        if(castingHand!=null)castingHand.Dispose();
         if(iceReelDisk!=null)iceReelDisk.Dispose();
     }
 }

@@ -98,8 +98,9 @@ partial class Game {
         offsetX=Clamp(offsetX+dt*(sideVelocity-offsetX*.79),-span,span);
         offsetY+=(Math.Sin(elapsed*3.1)*12*stamina-42*burst*runAngle-offsetY)*dt*3;
         if(!Winter){
-            fishX=Clamp(640+(px-640)*reach+offsetX,110,1170);
-            fishY=Clamp(566+(py-566)*reach+offsetY*Math.Sqrt(reach)-Math.Max(0,distance-startDistance)*3,365,571);
+            fishX=640+(px-640)*reach+offsetX;
+            fishY=LandingY+(py-LandingY)*reach+offsetY*Math.Sqrt(reach)-Math.Max(0,distance-startDistance)*3;
+            SnapToWater(ref fishX,ref fishY);
         }else{
             fishX=610+offsetX;fishY=481+offsetY*.48;
         }

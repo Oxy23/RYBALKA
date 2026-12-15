@@ -75,7 +75,7 @@ partial class Game {
                 continue;
             }
             BagDetailBox(x+6,y+5,160,79,selected?0x435039:BagTile,255,5);
-            TacklePortrait(slot,id,x+9,y+8,154,70);
+            TackleThumbnail(slot,id,x+9,y+8,154,70);
             if(chose||id==wound){
                 BagDetailBox(x+8,y+7,71,20,0x233326,244,4);
                 Txt(slot==12?"Есть":id==wound?"Намотана":"В наборе",x+43,y+16,12,BagRefActive,true);
@@ -130,7 +130,7 @@ partial class Game {
         Box(850,165,3,70,BagRefActive);
         if(id>=0){
             Txt(BagName(slot,id),861,166,19,BagRefLight,false,1,304);
-            TacklePortrait(slot,id,864,177,294,68);
+            TackleThumbnail(slot,id,864,177,294,68);
             string stat=slot==BagFood?BaitDetail(id):Stat(slot,id);
             Txt(stat,1010,255,14,BagRefActive,true,1,313);
             if(slot==6){
@@ -143,7 +143,7 @@ partial class Game {
         }else{
             int rod=rodSlot[bagMethod],fitted=bagDraft[rod];
             Txt(slot==12?"Эхолот необязателен":"Выберите предмет",860,166,18,BagRefLight,false,1,304);
-            if(fitted>=0)RodPortrait(rod,fitted,865,177,292,70);
+            if(fitted>=0)TackleThumbnail(rod,fitted,865,177,292,70);
         }
 
         bool mounted=id>=0&&id==bagDraft[slot];

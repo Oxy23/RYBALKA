@@ -210,13 +210,14 @@ partial class Game {
             Line(x+22,y-6,x+26,y-6,c,2.6f);
         }
     }
-    const int RackLeft=1138,RackTop=505,RackWidth=126,RackRow=54;
+    const int RackLeft=1138,RackWidth=126,RackRow=54;
+    int RackTop{get{return bathymetry?16:505;}}
     bool OverRodRack{get{return Over(RackLeft,RackTop,RackWidth,RackRow*RodStationCount)&&RodStationsRelevant;}}
     void DrawRodStations(){
         if(!RodStationsRelevant)return;
         // The key label, glyph and light all select the same rod. Dragging a
         // charged cast is still allowed to aim at the water behind the rack.
-        const int x=RackLeft,y=RackTop,w=RackWidth,rh=RackRow;
+        int x=RackLeft,y=RackTop,w=RackWidth,rh=RackRow;
         Glass(x,y,w,rh*3,17,HudGraphite,210,HudWhite,65);
         for(int i=0;i<RodStationCount;i++){
             int index=i;
@@ -248,9 +249,10 @@ partial class Game {
                 string title=(i==0?"Своя снасть":"Снасть базы")+"  ·  "+(m<0?"Недоступна":gear[m]);
                 string status=biting?active?"Клюёт · ПКМ":"Клюёт · переключитесь":stage==Play.Fight?"На крючке":stage==Play.Air||stage==Play.Charge?"Заброс":
                     wet?"В воде":active?"В руках":"На подставке";
-                Glass(993,435,271,62,12,HudGraphite,225,HudWhite,38);
-                Txt(title,1007,453,15,HudWhite,false,1,244);
-                Txt(status,1007,479,14,biting?HudAmber:HudLime,false,1,243);
+                int tipY=bathymetry?186:435;
+                Glass(993,tipY,271,62,12,HudGraphite,225,HudWhite,38);
+                Txt(title,1007,tipY+18,15,HudWhite,false,1,244);
+                Txt(status,1007,tipY+44,14,biting?HudAmber:HudLime,false,1,243);
             }
         }
     }

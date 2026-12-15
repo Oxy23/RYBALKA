@@ -46,7 +46,7 @@ partial class Game {
             actionScore=actionAge>.85&&actionAge<2.7?1.7:.58;
             lureDepth=Math.Max(.12,lureDepth-1.24);
         }
-        if(method==2){lureDepth=Math.Max(.18,lureDepth-.71);castX=Clamp(castX+sidePull*30,116,1164);}
+        if(method==2){lureDepth=Math.Max(.18,lureDepth-.71);castX+=sidePull*30; SnapToWater(ref castX,ref castY);}
         if(method==4)slack=Math.Max(0,slack-.12);
         actionAge=0;
     }

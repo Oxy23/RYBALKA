@@ -6,7 +6,9 @@ partial class Game {
     double[] lureLog=new double[145],fishLog=new double[145];
     int logCount,echoStage,visits,refusals;
     double fishDepth,echoAge,echoTick,drift,decide,baseDepth,dropAge,liftSpeed,temper,slowMove,fright;
-    bool zoom=true;
+    // The full water column is useful as soon as the tackle enters the ice.
+    // Z or a click on the LCD can still switch to a dedicated bottom window.
+    bool zoom;
     void InitEcho(){
         sounderLogStamp=-1;
         logCount=echoStage=visits=refusals=0;
@@ -66,7 +68,7 @@ partial class Game {
         }
         SampleEcho(dt);
     }
-    int sensitivity=3,zoomMode=2;
+    int sensitivity=3,zoomMode;
     bool sonarOn=true;
     void SwitchZoom(){zoomMode=(zoomMode+1)%5;zoom=zoomMode!=0;}
     void Sonar(){
