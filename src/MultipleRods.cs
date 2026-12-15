@@ -271,8 +271,10 @@ partial class Game {
             V3 dir=(tip-seat).Unit;
             RodModel3D.DrawRest(view,seat,tip);
             V3 actual=rodModel.DrawBlank(view,seat+dir*.145f,tip,false,f.Method,biting?.13f:0,0,(float)pulse*.065f);
-            rodModel.DrawLine(view,seat+new V3(0,.052f,.03f),actual,View3D.At(x,y,SceneDistance(y)),false,biting?1.9f:7f);
-            Oval(x,y,biting?29:15,biting?10:5,tint,biting?236:162,false,1.15f);
+            V3 entry=View3D.At((float)f.X,(float)f.Y,SceneDistance(f.Y));
+            if(f.Method==0||f.Method==5)entry=DrawFloatingTackle3D(view,entry,f);
+            else Oval(x,y,biting?29:15,biting?10:5,tint,biting?236:162,false,1.15f);
+            rodModel.DrawLine(view,seat+new V3(0,.052f,.03f),actual,entry,false,biting?1.9f:7f);
         }
     }
     void DrawParkedMarkers(){
@@ -281,6 +283,8 @@ partial class Game {
             if(i==rodStationIndex||f==null||!f.Wet||f.Water!=place||f.Season!=season)continue;
             int x=(int)f.X,y=(int)f.Y;
             bool biting=f.Stage==Play.Bite;
+            // The station label must never mask the live antenna.
+            if(f.Method==0||f.Method==5)y-=44;
             Glass(x-15,y-28,30,18,6,biting?HudAmber:HudGraphite,biting?245:182);
             Txt("F"+(5+i),x,y-19,12,biting?Ink:HudWhite,true);
         }

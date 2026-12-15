@@ -30,6 +30,60 @@ partial class Game {
     void NaturalKey(Keys key){
         OnKeyDown(new KeyEventArgs(key));OnKeyUp(new KeyEventArgs(key));
     }
+    void CheckShopCache(StringBuilder log){
+        int startTab=tab,startCoins=coins,gearBits=owned[0],startSort=shopSort;
+        int pack=Enumerable.Range(0,foods.Length).First(IsNaturalPack),stock=naturalStock[pack];
+        try{
+            ShopSelect(0);ShopChooseScope(1);shopSort=0;
+            using(var capture=new Bitmap(ClientSize.Width,ClientSize.Height,PixelFormat.Format32bppRgb))
+            using(var dst=Graphics.FromImage(capture)){
+                Func<int,int,int> sample=delegate(int left,int top){
+                    using(var paint=new PaintEventArgs(dst,ClientRectangle))OnPaint(paint);
+                    dst.Flush();
+                    int stamp=0;
+                    for(int y=top;y<top+22;y++)for(int x=left;x<left+120;x+=2)
+                        stamp=unchecked(stamp*31+capture.GetPixel((int)(ox+x*ratio),(int)(oy+y*ratio)).ToArgb());
+                    return stamp;
+                };
+                int col=ShopGridX+ShopColStep+12;
+                mx=my=-1;
+                int normal=sample(col,ShopGridY+50);
+                mx=col;my=ShopGridY+50;
+                Check(normal!=sample(col,my),"hover changes a cached card");
+                mx=my=-1;
+                Check(normal==sample(col,ShopGridY+50),"no ghost highlight after pointer leaves");
+                int price=sample(col,ShopGridY+186);
+                owned[0]|=1<<1;
+                Check(price!=sample(col,ShopGridY+186),"owned stamp replaces price on the next paint");
+                owned[0]=gearBits;
+                Check(price==sample(col,ShopGridY+186),"price restored after inventory reload");
+                int purse=sample(1060,15);
+                coins=12345;
+                Check(purse!=sample(1060,15),"balance never baked into the store");
+            }
+            double max=ShopMaxOffset(CurrentShopList().ids.Length);
+            ShopBrowseWheel(-120);
+            ShopAdvanceScroll(max,shopWheelAt+.045);
+            Check(shopOffset>0&&shopOffset<81.6,"wheel eases over several frames");
+            ShopAdvanceScroll(max,shopWheelAt+.10);
+            Check(Math.Abs(shopOffset-81.6)<.01,"wheel lands on the original target");
+            ShopBrowseWheel(-120);ShopChooseScope(1);ShopAdvanceScroll(max,shopWheelAt+.10);
+            Check(shopOffset==0,"changing tabs cancels wheel motion");
+            shopSort=2;shopFilter=1;
+            var before=CurrentShopList();
+            Check(before==CurrentShopList()&&before.ids.SequenceEqual(ShopVisibleProducts()),"stable sorted shop view");
+            coins=0;
+            Check(CurrentShopList()!=before&&CurrentShopList().ids.SequenceEqual(ShopVisibleProducts()),"price filter refreshed");
+            ShopOpenBaits(true);shopBaitFilter=3;
+            Check(!CurrentShopList().ids.Contains(pack),"empty pack is not in the owned filter");
+            naturalStock[pack]=1;
+            Check(CurrentShopList().ids.Contains(pack),"stock update refreshes the owned filter");
+            Check(thumbnailBytes<=ThumbnailBudget,"shop shares the thumbnail budget");
+            log.AppendLine("Shop cache / Full HD hover, ownership, balance, sorted filters and stock refresh OK");
+        }finally{
+            naturalStock[pack]=stock;owned[0]=gearBits;coins=startCoins;shopSort=startSort;ShopSelect(startTab);
+        }
+    }
     void NaturalBaitShopTests(StringBuilder log){
         savePath=Path.GetFullPath("tests/natural-bait-fixture.txt");
         string[] extras={"",".baits",".baits.tmp",".tmp",".kits",".reels",".angler",".waters",".sectors"};
@@ -45,6 +99,7 @@ partial class Game {
             int start=coins,prior=bait;
             NaturalKey(Keys.B);
             Check(overlay==3,"B opens store");
+            CheckShopCache(log);
             NaturalShot("natural-entry");
             Check(frame.Width==1920&&frame.Height==1080,"Full HD native shop");
             NaturalClick(705,65);

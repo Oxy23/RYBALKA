@@ -9,7 +9,7 @@ internal static partial class FishingWorldModels3D {
         readonly Anatomy a;
         readonly Form type;
         readonly SpeciesShape3 shape;
-        readonly float bodyEnd,jawEnd,opening;
+        readonly float bodyEnd,jawStart,jawEnd,opening;
         readonly V3[] profile=new V3[16]; // vertical radius, centre height, lateral radius
         static readonly float[] station={0,.018f,.044f,.078f,.119f,.167f,.223f,.29f,.37f,.46f,.55f,.644f,.716f,.768f,.813f,.84f};
         static readonly float[] height={.124f,.226f,.365f,.49f,.65f,.784f,.891f,.96f,1,.98f,.90f,.718f,.489f,.34f,.275f,.27f};
@@ -24,10 +24,13 @@ internal static partial class FishingWorldModels3D {
         float energy,gape;
         internal SwimmingFish(char family,int id){
             Id=id;Family=family;a=new Anatomy(family,id);type=a.type;shape=SpeciesProfiles3D.Get(id);
-            bodyEnd=type==Form.Eel?.98f:type==Form.Ray?.82f:type==Form.Burbot||type==Form.Catfish?.881f:.84f;
-            jawEnd=shape.Snout*(type==Form.Pike?.181f:type==Form.Catfish?.162f:type==Form.Zander?.127f:type==Form.Shark?.115f:
-               type==Form.Trout||type==Form.Goby?.098f:type==Form.Sturgeon?.065f:type==Form.Deep?.061f:.078f);
-            opening=shape.Gape*(type==Form.Pike?.030f:type==Form.Catfish||type==Form.Zander?.022f:type==Form.Shark?.012f:.011f);
+            bodyEnd=Id==27?.887f:type==Form.Eel?.98f:type==Form.Ray?.82f:type==Form.Burbot||type==Form.Catfish?.881f:.84f;
+            // The mouth of a paddlefish opens under the BASE of the rostrum.
+            // Keep the rostrum rigid, and move both lip seams and the hook.
+            jawStart=Id==85?.217f:type==Form.Sturgeon?.065f*shape.Snout:type==Form.Shark?.040f:0;
+            jawEnd=Id==85?.341f:jawStart+shape.Snout*(type==Form.Pike?.222f:type==Form.Catfish?.162f:type==Form.Zander?.127f:type==Form.Shark?.097f:
+               type==Form.Perch?.107f:type==Form.Trout||type==Form.Goby?.098f:type==Form.Sturgeon?.047f:type==Form.Deep?.061f:.078f);
+            opening=shape.Gape*(Id==104?.0027f:type==Form.Pike?.013f:type==Form.Catfish||type==Form.Zander?.022f:type==Form.Shark?.012f:.011f);
             for(int i=0;i<profile.Length;i++)profile[i]=Section(i);
         }
         float X(int i){float x=station[i];return (x+shape.Shoulder*Smooth(x/.22f)*(1-Smooth((x-.46f)/.34f)))*bodyEnd/.84f;}
@@ -44,24 +47,34 @@ internal static partial class FishingWorldModels3D {
                     if(Id==10){h*=.78f;w*=1.06f;}
                     break;
                 case Form.Perch:
-                    h*=.95f+.07f*Sin(x*5);
-                    y=a.h*(.10f-.235f*h)+.012f*(1-Smooth(x/.18f));break;
+                    h*=.93f+.10f*Sin((x+.07f)*5);
+                    y=a.h*(.075f-.20f*h)+.006f*(1-Smooth(x/.18f));break;
                 case Form.Zander:
-                    h*=.84f+.17f*Smooth(x/.22f);
+                    h*=1.08f-.08f*Smooth(x/.22f);
                     y=-.006f*Smooth(x/.4f);break;
                 case Form.Pike:
-                    h=x<.245f?.23f+.52f*Smooth((x-.116f)/.14f):.752f+.215f*Smooth((x-.245f)/.133f);
-                    if(x>.56f)h*=1-.715f*Smooth((x-.56f)/.28f);
-                    w=x<.275f?.60f+.43f*Smooth(x/.27f):1.03f-.82f*Smooth((x-.287f)/.553f);
-                    w*=.84f+.16f*Smooth(x/.07f);
-                    y=.024f*(1-Smooth(x/.28f));
+                    // Tapered bill, raised orbital vault, broad gill arch, then
+                    // a long muscular shoulder rather than two parallel jaws.
+                    h=.154f+.19f*Smooth((x+.014f)/.078f)+.43f*Smooth((x-.045f)/.115f)+
+                        .23f*Smooth((x-.148f)/.16f)-.166f*Smooth((x-.438f)/.239f)-
+                        .583f*Smooth((x-.598f)/.222f)+.025f*Smooth((x-.803f)/.037f);
+                    w=.374f+.243f*Smooth(x/.057f)+.47f*Smooth((x-.055f)/.156f)-
+                        .91f*Smooth((x-.311f)/.52f);
+                    y=.018f+.003f*Smooth(x/.08f)-.021f*Smooth((x-.045f)/.155f);
                     if(Id==132){h*=.53f;w*=.70f;y+=.009f*(1-Smooth(x/.17f));}
                     break;
                 case Form.Sturgeon:
                     h=x<.2f?.13f+.59f*Smooth(x/.2f):h;
                     w=x<.20f?.21f+.55f*Smooth(x/.2f):w;
                     y=.026f*(1-Smooth(x/.27f));
-                    if(Id==85&&x<.14f){h*=.3f;w=.69f-.5f*Smooth(x/.14f);}
+                    if(Id==85&&x<.37f){
+                        // Flattened blade widening at the tip, pinched neck
+                        // and much taller filter-feeding head behind it.
+                        h=.082f+.602f*Smooth((x-.14f)/.108f)+.316f*Smooth((x-.22f)/.128f);
+                        w=.19f+.51f*Smooth(x/.048f)-.36f*Smooth((x-.077f)/.080f)
+                            +.66f*Smooth((x-.145f)/.112f);
+                        y=-.015f*(1-Smooth((x-.133f)/.097f));
+                    }
                     break;
                 case Form.Catfish:
                     h=x<.15f?.42f+.48f*Smooth(x/.15f):.90f-.69f*Smooth((x-.25f)/.59f);
@@ -83,20 +96,40 @@ internal static partial class FishingWorldModels3D {
                     if(x>.56f)h*=.045f+.955f*(1-Smooth((x-.56f)/.11f));
                     w=(.65f+.35f*Smooth(x/.15f))*(1-.89f*Smooth((x-.35f)/.42f));break;
                 case Form.Eel:
-                    float taper=x<.16f?.49f+.44f*Smooth(x/.16f):1-.93f*Smooth((x-.27f)/.57f);
-                    h=taper;w=taper*(.90f+.10f*Smooth(x/.55f));break;
+                    // A loach has a muscular tail stock and a distinct fin.
+                    // The other three taper continuously into a fin fold.
+                    float nose=Id==104?.42f:Id==147?.36f:.25f;
+                    float taper=nose+(.69f-nose)*Smooth(x/.069f)+.31f*Smooth((x-.049f)/.128f);
+                    if(Id==27)taper-=.59f*Smooth((x-.421f)/.39f);
+                    else taper-=(Id==147?.87f:.84f)*Smooth((x-.312f)/.578f);
+                    h=taper;w=taper*(.90f+.10f*Smooth(x/.55f))*(1-.39f*Smooth((x-.55f)/.29f));break;
                 case Form.Shark:
-                    y=.043f*(1-Smooth(x/.22f));
-                    h*=1.08f;
-                    h*=.62f+.38f*Smooth(x/.19f);
-                    w=.24f+.76f*Smooth(x/.22f)-.86f*Smooth((x-.29f)/.55f);
+                    y=(Id==157?.014f:.023f)*(1-Smooth(x/.21f));
+                    h*=1.08f*(.67f+.33f*Smooth(x/.13f));
+                    w=.13f+.87f*Smooth((x+.017f)/.226f)-.86f*Smooth((x-.29f)/.55f);
                     break;
                 case Form.Ocean:
                     if(Id==156||Id==135){h*=.80f+.28f*Smooth(x/.36f);w*=1.22f;}
                     break;
             }
+            if(type==Form.Deep||type==Form.Perch||type==Form.Zander||type==Form.Carp){
+                // Full cheeks and a defined, steep forehead. Width increases
+                // more quickly than height just behind the rounded snout.
+                float wedge=1-Smooth((x-.061f)/.17f);
+                h*=1+.105f*wedge;
+                w*=1+.22f*wedge;
+                if(type==Form.Perch||type==Form.Deep)y+=.007f*wedge;
+                if(type==Form.Perch)h*=1-.085f*wedge;
+            }
             float head=1-Smooth((x-.055f)/.22f), peduncle=Smooth((x-.62f)/.20f);
             float neck=1+(shape.Head-1)*head, stock=1+(shape.Peduncle-1)*peduncle;
+            if(type==Form.Sturgeon||type==Form.Shark){
+                // Taper into the upper lobe instead of ending in a cut-off
+                // cylinder. The end cap is enclosed by the cambered keel.
+                float tuck=Smooth((x-.794f)/.046f);
+                stock*=1-.76f*tuck;
+                y-=.006f*tuck;
+            }
             return new V3(a.h*h*shape.Height*neck*stock,y*shape.Height,a.w*w*shape.Girth*neck*stock);
         }
         static float Smooth(float x){x=Math.Max(0,Math.Min(1,x));return x*x*(3-2*x);}
@@ -118,16 +151,32 @@ internal static partial class FishingWorldModels3D {
         V3 On(float x,float angle,int side,float raise=0){
             var r=Radius(x);float s=Sin(angle*Tau/360),c=Cos(angle*Tau/360);
             if(type==Form.Pike||type==Form.Catfish||type==Form.Sturgeon){
-                float square=(1-Smooth((x-.028f)/.185f))*(type==Form.Pike?.63f:.44f);
+                float square=(1-Smooth((x-.028f)/.185f))*(type==Form.Pike?.32f:.44f);
                 s=Math.Sign(s)*((1-square)*Math.Abs(s)+square*(float)Math.Sqrt(Math.Abs(s)));
                 c=Math.Sign(c)*((1-square)*Math.Abs(c)+square*(float)Math.Sqrt(Math.Abs(c)));
             }
             // The broad opercular plane becomes a real, softly recessed fold.
-            float cheek=.0054f*Smooth((x-jawEnd*.4f)/.077f)*(1-Smooth((x-.158f)/.094f));
-            float gill=1-Smooth(Math.Abs(x-GillX(angle))/.014f);
-            float lift=raise+(cheek-.0051f*gill)*Smooth((angle-40)/40)*(1-Smooth((angle-104)/53));
-            float asym=type==Form.Flat?(side<0?.93f:1.04f):1;
-            return new V3(x,r.Y-r.X*c,side*(asym*r.Z*s+lift));
+            float cx=Id==85?x-.151f:x;
+            float cheek=.0074f*Smooth((cx-(Id==85?.046f:jawEnd*.4f))/.077f)*(1-Smooth((cx-.158f)/.094f));
+            float gill=Id==104?0:1-Smooth(Math.Abs(x-GillX(angle))/.014f);
+            float lift=raise+(cheek-.0059f*gill)*Smooth((angle-34)/39)*(1-Smooth((angle-109)/52));
+            // Broad loin, narrower ventral keel and a slight groove where
+            // the lateral-line canals sit, all tied to the same section.
+            if(type!=Form.Flat&&type!=Form.Ray&&type!=Form.Eel){
+                float muscle=Smooth((x-.137f)/.145f)*(1-Smooth((x-.559f)/.20f));
+                float shoulder=(1-Smooth(Math.Abs(angle-65)/51))*.107f;
+                s*=1+muscle*(shoulder-.034f*(1-Smooth(Math.Abs(angle-97)/9)));
+            }
+            float asym=type==Form.Flat?(EyeSide(side)?1.04f:.93f):1;
+            // Rounded lower mandible extends past the upper lip; the
+            // bridge of the snout narrows underneath the orbital arch.
+            float tip=x;
+            if(type==Form.Pike){
+                tip-=(1-Smooth(x/.061f))*(.012f*Smooth((angle-78)/54)+.0065f*(1-Math.Abs(s)));
+                lift+=.0034f*(1-Smooth(Math.Abs(x-.151f)/.055f))*
+                    (1-Smooth(Math.Abs(angle-62)/37));
+            }
+            return new V3(tip,r.Y-r.X*c,side*(asym*r.Z*s+lift));
         }
         V3 Normal(float x,float angle,int side){
             V3 radial=On(x,angle+.62f,side)-On(x,angle-.62f,side);
@@ -136,17 +185,23 @@ internal static partial class FishingWorldModels3D {
         }
         float GillX(float angle){
             float t=Smooth((angle-31)/145);
-            return (type==Form.Pike?.246f:type==Form.Catfish?.228f:type==Form.Eel?.131f:.194f)+
+            if(type==Form.Flat)return .137f+.086f*Sin(t*2.83f);
+            return (Id==85?.347f:type==Form.Pike?.246f:type==Form.Catfish?.228f:type==Form.Eel?.131f:.194f)+
                 .041f*Sin(t*2.9)+(type==Form.Zander?.027f:0);
         }
+        bool EyeSide(int side){return Id==124?side>0:side<0;}
+        float JawFraction(float x){return (x-jawStart)/(jawEnd-jawStart);}
+        float LipMotion(float x){
+            if(Id==104)return 0;
+            float u=JawFraction(x);
+            return (1-Smooth(u))*(jawStart>0?Smooth(u/.23f):1);
+        }
         float MouthAngle(float x){
-            float t=Smooth(x/jawEnd);
-            return (type==Form.Deep||Id==90||Id==91||Id==92?127:type==Form.Sturgeon||type==Form.Shark?140:type==Form.Pike?103:113)-18*t;
+            float t=Smooth(JawFraction(x));
+            if(type==Form.Pike)return 100+2*Sin(t*Tau*.5f)-5*t;
+            if(jawStart>0)return 169-(Id==85?58:type==Form.Shark?47:35)*Smooth(JawFraction(x)/.72f);
+            return (type==Form.Deep||Id==90||Id==91||Id==92?127:113)-18*t;
         }
-        float JawWeight(float x,float theta){
-            return (1-Smooth(x/jawEnd))*Smooth((theta-MouthAngle(x)+.4f)/26);
-        }
-
         struct FinRay {
             internal int offset,count,color;
             internal float opacity;
@@ -245,7 +300,7 @@ internal static partial class FishingWorldModels3D {
                     break;
             }
         }
-        readonly V3[] rayPoints=new V3[6];
+        readonly V3[] rayPoints=new V3[8];
         void DrawFinRays(View3D v,FishPart part,Basis3 basis,bool immersed,V3 up,float level){
             foreach(var ray in part.rays){
                 int count=0;
@@ -275,7 +330,9 @@ internal static partial class FishingWorldModels3D {
             energy=.275f+.725f*strength;
             float pixels=759*basis.X.Length/Math.Max(.075f,basis.Origin.Z);
             // Hysteresis prevents changing LOD at every small bob of the rod.
-            bool detailed=pixels>=(current==high&&high!=null?199:219)&&Math.Abs(basis.X.Y)>basis.X.Length*.36f;
+            bool close=current==high&&high!=null;
+            bool detailed=pixels>=(close?199:219)&&
+                (float.IsInfinity(waterY)||Math.Abs(basis.X.Y)>basis.X.Length*.29f||pixels>=(close?265:292));
             if(detailed){if(high==null)high=Make(true);current=high;}
             else{if(low==null)low=Make(false);current=low;}
             gape=opening*(.32f+(.2f+.45f*energy)*(.5f+.5f*Sin(phase*.83)));
@@ -286,9 +343,12 @@ internal static partial class FishingWorldModels3D {
                 float s=i/(float)Bones;
                 double cycle=phase-s*wave;
                 float gain=type==Form.Eel?1.12f*s:type==Form.Ocean||type==Form.Shark?1.18f*s*s*s:.98f*s*s;
+                // A stiff caudal keel banks as a unit. Avoid stacking the
+                // full body yaw and fin flutter on these large swept fins.
+                if(type==Form.Shark||type==Form.Sturgeon)gain*=1-.38f*Smooth((s-.63f)/.37f);
                 float yaw=energy*(.074f+gain)*Sin(cycle);
                 float pitch=energy*(.073f+.16f*s*s)*Sin(cycle+.84);
-                float roll=.18f+energy*.32f*Cos(phase*.64-s*1.63);
+                float roll=.064f+energy*.285f*Cos(phase*.64-s*1.63);
                 float c=Cos(yaw),d=Sin(yaw),q=Cos(pitch),p=Sin(pitch);
                 V3 axis=new V3(c*q,p,d*q),lateral=new V3(-d,0,c);
                 V3 down=V3.Cross(lateral,axis);
@@ -300,6 +360,12 @@ internal static partial class FishingWorldModels3D {
             }
             V3 mouth=On(0,MouthAngle(0),1);
             V3 jaw=spine[0].Point(new V3(type==Form.Pike?-.0145f:-.0052f,mouth.Y-.0017f,0));
+            if(Id==104)jaw=spine[0].Point(new V3(-.011f,.006f,0));
+            if(jawStart>0){
+                float x=jawStart+.18f*(jawEnd-jawStart);
+                V3 p=On(x,MouthAngle(x),1);
+                jaw=spine[(int)(x*Bones+.5f)].Point(new V3(x,p.Y,0));
+            }
             bool immersed=!float.IsInfinity(waterY);
             float tilt=immersed?.65f*waterY/Math.Max(.075f,basis.Origin.Z):0;
             V3 up=new V3(basis.X.Y-tilt*basis.X.Z,basis.Y.Y-tilt*basis.Y.Z,basis.Z.Y-tilt*basis.Z.Z);
@@ -310,6 +376,10 @@ internal static partial class FishingWorldModels3D {
             foreach(var part in current){
                 var from=part.rest;var to=part.posed;
                 float flap=part.joint==0?0:Sin(phase*.88-part.anchor.X*14+part.joint*.52)*(.13f+.34f*energy);
+                if(part.joint==1&&(type==Form.Sturgeon||type==Form.Shark))flap*=.50f;
+                // Membranes are translucent and lit from both faces; orient
+                // the normal to the visible side as the fish rolls.
+                V3 facing=new V3(basis.X.Z,basis.Y.Z,basis.Z.Z);
                 for(int j=0;j<from.Points.Length;j++){
                     V3 p=from.Points[j],normal=from.Normals[j];
                     float w=part.jaw[j];
@@ -329,7 +399,8 @@ internal static partial class FishingWorldModels3D {
                     int i=part.index[j];float mix=part.mix[j];
                     Basis3 b=spine[i],next=spine[i+1];
                     to.Points[j]=V3.Lerp(b.Point(p),next.Point(p),mix);
-                    to.Normals[j]=V3.Lerp(b.Direction(normal),next.Direction(normal),mix);
+                    V3 posedNormal=V3.Lerp(b.Direction(normal),next.Direction(normal),mix);
+                    to.Normals[j]=part.joint!=0&&V3.Dot(posedNormal,facing)>0?-posedNormal:posedNormal;
                 }
                 if(immersed)part.surface.DrawCatch(v,basis,up,level,ripples);else v.Draw(to,basis);
                 if(part.rays.Length>0)DrawFinRays(v,part,basis,immersed,up,level);

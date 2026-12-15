@@ -74,7 +74,7 @@ partial class Game {
     void ShopBaitSection(){
         if(shopBaitItem>=0){ShopBaitDetail(shopBaitItem);return;}
         ShopBaitRail();
-        int[] ids=ShopBaitProducts();
+        int[] ids=CurrentShopList().ids;
         string[] sort={shopNatural?"Сначала упаковки":"Сначала новые","По цене","По весу","По названию"};
         StoreCatalogHeading(shopBaitFamily==""?(shopNatural?"Наживка":"Искусственные приманки"):shopBaitFamily,ids.Length,
             sort[shopBaitSort],()=>{shopBaitSort=(shopBaitSort+1)%sort.Length;shopOffset=0;shopTyping=false;});
@@ -84,7 +84,7 @@ partial class Game {
             return;
         }
         double max=ShopMaxOffset(ids.Length);
-        shopOffset=Clamp(shopOffset,0,max);
+        ShopAdvanceScroll(max,watch.Elapsed.TotalSeconds);
         int start=(int)shopOffset;
         var saved=g.Save();
         g.SetClip(new Rectangle(ShopGridX,ShopGridY,978,720-ShopGridY),CombineMode.Intersect);
@@ -92,6 +92,7 @@ partial class Game {
             for(int i=(start/ShopRowStep)*ShopGridCols;i<ids.Length;i++){
                 int x=ShopGridX+i%ShopGridCols*ShopColStep,y=ShopGridY+i/ShopGridCols*ShopRowStep-start;
                 if(y>=720)break;
+                if(y+ShopCardH<ShopGridY)continue;
                 ShopBaitTile(ids[i],x,y);
             }
         }finally{g.Restore(saved);}
@@ -102,8 +103,7 @@ partial class Game {
         ShopSearchField();
         Txt(shopNatural?"Тип наживки":"Тип приманки",x,165,15,StoreText);
         Box(x,185,180,1,StoreRule);
-        var families=ShopBaitRange().GroupBy(BaitClass)
-            .OrderBy(f=>ShopBaitFamilyRank(f.Key)).ThenBy(f=>f.Key,StringComparer.CurrentCultureIgnoreCase).ToArray();
+        var families=CurrentShopList().families;
         ShopSideChoice(x+3,202,shopNatural?"Вся наживка":"Все приманки",shopBaitFamily=="",()=>{shopBaitFamily="";shopOffset=0;shopTyping=false;});
         for(int j=0;j<families.Length;j++){
             string key=families[j].Key;
@@ -128,10 +128,7 @@ partial class Game {
     void ShopOpenClassicLure(int slot){
         ShopSelect(slot);shopSection=5;
     }
-    void ShopBaitTile(int id,int x,int y){
-        int hitY=Math.Max(ShopGridY,y),endY=Math.Min(720,y+ShopCardH);
-        bool over=Over(x,hitY,ShopCardW,endY-hitY),owns=OwnsBait(id);
-        StoreTile(x,y,over);
+    void ShopBaitFace(int id,int x,int y,bool owns){
         TackleThumbnail(BagFood,id,x+11,y+10,ShopCardW-22,92);
         StoreTileTitle(foods[id],x+74,y+130);
         bool pack=IsNaturalPack(id);
@@ -141,8 +138,13 @@ partial class Game {
         Box(x+11,y+181,126,1,StoreRule);
         string label=pack||!owns?CatalogBaitPrice(id)+" мон.":!BaitIsArtificial(id)?"Безлимитно":"В рюкзаке";
         Txt(label,x+74,y+198,13,pack||!owns?StoreAccent:StoreMuted,true,1,127);
+    }
+    void ShopBaitTile(int id,int x,int y){
+        int hitY=Math.Max(ShopGridY,y),endY=Math.Min(720,y+ShopCardH);
+        bool over=Over(x,hitY,ShopCardW,endY-hitY);
+        DrawShopProduct(BagFood,id,x,y,over,OwnsBait(id),false);
         if(endY>hitY)Hit(x,hitY,ShopCardW,endY-hitY,()=>ShopInspectBait(id));
-        if(pack)ShopNaturalTileActions(id,x,y,over);
+        if(IsNaturalPack(id))ShopNaturalTileActions(id,x,y,over);
     }
     static string ShopBaitMethods(int id,bool sea){
         char code=BaitSymbol(id);

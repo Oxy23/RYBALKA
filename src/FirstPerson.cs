@@ -105,8 +105,11 @@ partial class Game {
         }else if(onIce){
             double wave=(clock*.73)%1;
             Oval(fx,fy+2,11+wave*26,3+wave*6,0xc3e6ee,(int)(64*(1-wave)),false,1);
-        }else if(FishingNow&&UsesFloat){
-            DrawFloatingTackle3D(view,(int)fx,(int)fy,waterZ);
+        }else if(UsesFloat){
+            baitPoint=FishingNow?DrawFloatingTackle3D(view,baitPoint):
+                FishingWorldModels3D.AirborneFloat(view,baitPoint,method==5,clock,
+                    state==Play.Air?castDistance:-1f,px-projectedTip.X,
+                    View3D.At((float)px,(float)py,SceneDistance(py)));
         }else if(!FishingNow){
             RodModel3D.DrawTerminal(view,baitPoint,(float)(Math.Sin(clock*2.7)*.15),clock,ActiveLure);
         }else{
@@ -120,10 +123,13 @@ partial class Game {
     void DrawCatchPreview3D(){
         View3D view=BeginTackleView();
         double yaw=.22+.12*Math.Sin(clock*1.35);
+        if(species==124)yaw=Math.PI-yaw;
         V3 centre=View3D.At(640,291,1.56f);
         V3 x=new V3((float)Math.Cos(yaw),-.025f,(float)Math.Sin(yaw)).Unit;
         V3 zv=new V3(-(float)Math.Sin(yaw),0,(float)Math.Cos(yaw));
-        FishingWorldModels3D.DrawFish(view,new Basis3(centre,x,new V3(0,1,0),zv),group[species],species,.56f,clock*2,.09f);
+        // The John Dory's dorsal fin and the ray's wings need extra room below the title.
+        float previewLength = (species==143 || species==145) ? .46f : .56f;
+        FishingWorldModels3D.DrawFish(view,new Basis3(centre,x,new V3(0,1,0),zv),group[species],species,previewLength,clock*2,.09f);
         FinishTackleView(view);
     }
     void DrawCastingGuide(float tx,float ty){
@@ -131,18 +137,6 @@ partial class Game {
             double t=i/17.0;
             Oval(tx+(ax-tx)*t,ty+(ay-ty)*t-(lowCast?46:123)*t*(1-t)*4,3.8,3.8,0xf2f5cf,(int)(78+82*t),true);
         }
-    }
-    void DrawFloatingTackle3D(View3D view,int x,int y,float z){
-        bool take=state==Play.Bite;
-        double travel=take?Clamp(elapsed/.55,0,1):0;
-        double nibble=!take&&interest>threshold*.74?Math.Pow(Math.Max(0,Math.Sin(clock*10)),3)*8:0;
-        float sink=(float)((2+2*Math.Sin(clock*3.1)+nibble+(take?(sideways?8+7*TakeForce:39*travel+4*TakeForce):0))*z*.00083);
-        float lean=(float)(sideways&&take?takeDirection*.39*TakeForce:Math.Sin(clock*2)*.045);
-        RodModel3D.DrawFloat(view,View3D.At(x,y,z),lean,sink);
-        double r=take?30+75*(elapsed%1):36+Math.Sin(clock*4)*8;
-        Oval(x,y,r,6+r*.12,Light,take?190:153);
-        if(take&&sideways)for(int j=1;j<=4;j++)
-            Oval(x-j*takeDirection*12*travel,y+j*2,22+j*10,8+j*4,Light,178-j*32);
     }
     void DrawSurfaceFight(double fx,double fy){
         double splash=Clamp(RunIntensity*stamina,0,1.3);

@@ -6,16 +6,20 @@ using System.Windows.Forms;
 using System.Text;
 partial class Game {
     bool loopTest;
-    readonly string[] trialNames={"Sonar","Fight","Wind + rain","5 traps","Depth","Menu","Journal","Shop","Waters","Night sonar","Bag","Dawn chart","3D Retrieve","3D Drill","3D Fish","3D parked rods","3D Landing","3D Catch UI"};
+    readonly string[] trialNames={"Sonar","Fight","Wind + rain","5 traps","Depth","Menu","Journal","Shop","Waters","Night sonar","Bag","Dawn chart","3D Retrieve","3D Drill","3D Fish","3D parked rods","3D Landing","3D Catch UI","3D Net","Shop Lures","Shop Bait","Shop Scroll"};
     readonly System.Collections.Generic.List<double> intervals=new System.Collections.Generic.List<double>();
     readonly StringBuilder trialLog=new StringBuilder();
-    double trialStart,lastPresentation;
+    double trialStart,lastPresentation,nextShopWheel;
     int trialIndex,deliveredMoves;
     void QueueTrialInput(double now){
         int x=(int)((640+190*Math.Sin(now*4))*ratio+ox);
         int y=(int)((380+130*Math.Cos(now*5))*ratio+oy);
         BeginInvoke((MethodInvoker)delegate{
             OnMouseMove(new MouseEventArgs(MouseButtons.None,0,x,y,0));
+            if(trialIndex==21&&now>=nextShopWheel){
+                nextShopWheel=now+.10;
+                OnMouseWheel(new MouseEventArgs(MouseButtons.None,0,1100,760,now-trialStart<1.6?-120:120));
+            }
             deliveredMoves++;
         });
     }
@@ -47,7 +51,15 @@ partial class Game {
         }else if(trialIndex==16||trialIndex==17){
             season=3;SelectWater(0);StartTrip();SetGear(7);upgrades[4]=1;
             px=710;py=445;BeginWait();species=6;grams=2480;Land();
-            if(trialIndex==17)SkipLanding();
+            if(trialIndex==17)SkipLanding();else gaffRequested=true;
+        }else if(trialIndex==18){
+            season=1;SelectWater(0);StartTrip();SetGear(2);
+            px=710;py=445;BeginWait();species=5;grams=4650;
+            fishX=690;fishY=455;Land();
+        }else if(trialIndex>=19){
+            season=1;SelectWater(0);StartTrip();menu=true;PanelMode(3);
+            if(trialIndex==19||trialIndex==20)ShopOpenBaits(trialIndex==20);
+            else ShopChooseScope(1);
         }else if(trialIndex==3){
             season=3;SelectWater(0);StartTrip();SetGear(8);hour=23;
             for(int j=0;j<5;j++)holes.Add(new Hole(360+j*146,398+j%2*104){number=j+1,flag=j==1?0:50});
@@ -61,7 +73,7 @@ partial class Game {
             if(trialIndex==11){bathymetry=true;hour=Sunrise;weather=2;wind=4;}
         }
         trialStart=previous=watch.Elapsed.TotalSeconds;
-        lastPresentation=0;deliveredMoves=0;intervals.Clear();
+        lastPresentation=0;nextShopWheel=trialStart;deliveredMoves=0;intervals.Clear();
     }
     void MeasurePresented(){
         double t=watch.Elapsed.TotalSeconds;
@@ -70,7 +82,10 @@ partial class Game {
         lastPresentation=t;
     }
     bool AdvanceTrial(double now){
-        if(now-trialStart<3)return true;
+        if(now-trialStart<3){
+            if((trialIndex==16||trialIndex==18)&&!LandingActive)landingStart=clock;
+            return true;
+        }
         double total=0;int slow=0;
         foreach(double duration in intervals){total+=duration;if(duration>1000.0/60)slow++;}
         intervals.Sort();
@@ -120,6 +135,11 @@ partial class Game {
                         long begin=Stopwatch.GetTimestamp();
                         int x=955+(int)(420*Math.Cos(i*.14)),y=578+(int)(186*Math.Sin(i*.13));
                         OnMouseMove(new MouseEventArgs(MouseButtons.None,0,x,y,0));
+                        // Benchmark the close, wet frames as well as approach.
+                        if(trialIndex==16||trialIndex==18)
+                            landingStart=clock-Math.Max(0,i)/(double)samples*(LandingDuration-.04);
+                        if(trialIndex==21&&i>=0&&i%3==0)
+                            OnMouseWheel(new MouseEventArgs(MouseButtons.None,0,1100,760,i<24?-120:120));
                         Step(1.0/60);
                         using(var paint=new PaintEventArgs(dst,ClientRectangle))OnPaint(paint);
                         double ms=(Stopwatch.GetTimestamp()-begin)*1000.0/Stopwatch.Frequency;

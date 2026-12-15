@@ -17,9 +17,25 @@ internal static class FishingHands3D {
         public V3 C,U,V;
         public Ring(V3 center,V3 u,V3 v){C=center;U=u;V=v;}
     }
-    static Mesh3 Skin(int sides,Ring[] rings,int color,float shine,byte pattern,bool baseCap,bool tipCap){
+    static int SkinMix(int a,int b,float t){
+        int w=(int)(t*256),f=256-w;
+        int rb=((a&0xff00ff)*f+(b&0xff00ff)*w)>>8;
+        int g=((a&0x00ff00)*f+(b&0x00ff00)*w)>>8;
+        return (rb&0xff00ff)|(g&0x00ff00);
+    }
+    static int LitColor(int c,float light,float warmth=0){
+        int r=(int)Math.Min(255,((c>>16)&255)*light+warmth);
+        int g=(int)Math.Min(255,((c>>8)&255)*light-warmth*.55f);
+        int b=(int)Math.Min(255,(c&255)*light-warmth*.3f);
+        return (r<<16)|(g<<8)|b;
+    }
+    // Local albedo and knuckle displacement are authored on the rest mesh,
+    // not in screen coordinates. No per-frame noise or texture generation.
+    static Mesh3 Skin(int sides,Ring[] rings,int color,float shine,byte pattern,bool baseCap,bool tipCap,
+        bool palm=false,bool winter=false,bool pinch=false){
         int count=rings.Length,n=count*sides;
         V3[] p=new V3[n+(baseCap?1:0)+(tipCap?1:0)],norm=new V3[p.Length];
+        int[] tints=palm?new int[p.Length]:null;
         int[] tris=new int[(2*(count-1)+(baseCap?1:0)+(tipCap?1:0))*sides*3];
         int index=0;
         for(int k=0;k<count;k++){
@@ -27,7 +43,21 @@ internal static class FishingHands3D {
             for(int j=0;j<sides;j++){
                 double a=2*Math.PI*j/sides;
                 int t=k*sides+j;
-                p[t]=r.C+r.U*(float)Math.Cos(a)+r.V*(float)Math.Sin(a);
+                float u=(float)Math.Cos(a),v=(float)Math.Sin(a);
+                p[t]=r.C+r.U*u+r.V*v;
+                if(palm){
+                    float spread=(float)Math.Sin((u+.12f)*10.8f-.18f*k);
+                    float ridges=spread*Math.Max(0,v)*(k<2?.21f:k==2?.60f:k==3?1.26f:k==4?2.16f:1.55f);
+                    float crease=k==1?-.7f:k==2?.73f:k==3?-1.27f:k==4?1.45f:0;
+                    p[t]+=r.V.Unit*(ridges+Math.Max(0,v)*crease);
+                    // Square the transition to the proximal joints and cup the outside edge.
+                    if(k>2)p[t]+=r.U*(u*.061f*(1-u*u));
+                    float occlusion=(k==0?.67f:k==1?.88f:k==2?.98f:k==3?.94f:k==4?1.01f:.89f);
+                    occlusion+=ridges*.048f-Math.Max(0,-v)*.19f;
+                    if(!pinch)occlusion-=Math.Max(0,-u)*.06f;
+                    if(winter)tints[t]=LitColor(v<-.05f?0x39464d:k==3?0x57616a:0x79878e,occlusion);
+                    else tints[t]=LitColor(color,occlusion,k>=3?9+spread*5:-1);
+                }
                 if(k>0){
                     int f=k*sides+(j+1)%sides;
                     tris[index++]=t-sides;tris[index++]=f-sides;tris[index++]=t;
@@ -51,6 +81,7 @@ internal static class FishingHands3D {
             if(end==0?!baseCap:!tipCap)continue;
             int k=end==0?0:count-1;
             p[n]=rings[k].C;
+            if(tints!=null)tints[n]=LitColor(color,.76f);
             norm[n]=(rings[k].C-rings[end==0?1:count-2].C).Unit;
             for(int j=0;j<sides;j++){
                 tris[index++]=n;tris[index++]=k*sides+j;tris[index++]=k*sides+(j+1)%sides;
@@ -58,7 +89,7 @@ internal static class FishingHands3D {
             n++;
         }
         for(int i=0;i<p.Length;i++)p[i]=p[i]*.001f;
-        return new Mesh3(p,norm,tris,color,shine,pattern);
+        return new Mesh3(p,norm,tris,color,shine,pattern,tints);
     }
 
     // Only the palm and arm are rigid. Each digit has open and wrapped
@@ -73,7 +104,7 @@ internal static class FishingHands3D {
             pose=new Mesh3[wrapped.Length];
             for(int i=0;i<pose.Length;i++){
                 Mesh3 m=wrapped[i];
-                pose[i]=new Mesh3(new V3[m.Points.Length],new V3[m.Normals.Length],m.Triangles,m.Color,m.Shine,m.Pattern);
+                pose[i]=new Mesh3(new V3[m.Points.Length],new V3[m.Normals.Length],m.Triangles,m.Color,m.Shine,m.Pattern,m.VertexColors);
             }
         }
         public void Render(View3D v,Basis3 frame,float amount){
@@ -106,9 +137,9 @@ internal static class FishingHands3D {
             PalmBand(-45,-20,11,8,15,5,-2,7)
         }:new[]{
             new Ring(gripWrist,new V3(14,-27,4),new V3(5,7,18)),
-            PalmBand(-64,-48,16,19,-26,4,8,19),
-            PalmBand(-38,-37,20,28,-22,5,11,21),
-            PalmBand(-15,-32,17,38,-13,6,14,20),
+            PalmBand(-64,-48,16,17,-24,4,8,17),
+            PalmBand(-39,-38,20,27,-23,6,9,20),
+            PalmBand(-15,-32,16,37,-15,6,13,20),
             PalmBand(-3,-27,9,39,-5,4,13,13),
             PalmBand(0,-24,2,37,-3,2,10,10),
             PalmBand(0,-21,-3,32,-2,1,6,6)
@@ -117,18 +148,27 @@ internal static class FishingHands3D {
             rings[i].U=rings[i].U*1.08f;
             rings[i].V=rings[i].V*1.15f;
         }
-        Mesh3 palm=Skin(10,rings,color,winter?.04f:.105f,surface,true,true);
-        // Long, very shallow ridges lead into the back of each knuckle.
-        // Adjust the same surface rather than placing a layer on top of it.
-        for(int i=10;i<60;i++){
-            int u=i%10,k=i/10;
-            if(u>5)continue;
-            float lift=(u%2==0?1f:-.3f)*(k<=1?.36f:k>=4?1.95f:1.05f);
-            V3 dir=palm.Normals[i];
-            palm.Points[i]+=dir*(lift*.001f);
-            palm.Normals[i]=(dir+(pinch?Y:X)*(lift*.093f)).Unit;
+        return Skin(16,rings,color,winter?.035f:.064f,surface,true,true,true,winter,pinch);
+    }
+    // A stitched reinforcement hugs the back of the glove. Trace the same
+    // ring edges used by the skin; no gaps when the wrist rolls.
+    static Mesh3 Thread(Mesh3 skin,int sides,int first,int count,bool across,int color,float width){
+        V3[] p=new V3[count*2],n=new V3[count*2];int[] tri=new int[(count-1)*6];
+        int step=across?1:sides;
+        for(int i=0;i<count;i++){
+            int at=first+i*step;
+            V3 dir=(skin.Points[i==count-1?at:at+step]-skin.Points[i==0?at:at-step]).Unit;
+            V3 norm=skin.Normals[at],cross=V3.Cross(norm,dir).Unit;
+            V3 point=skin.Points[at]+norm*.00045f;
+            int k=i*2;
+            p[k]=point-cross*width;p[k+1]=point+cross*width;
+            n[k]=(norm-cross*.35f).Unit;n[k+1]=(norm+cross*.35f).Unit;
+            if(i==0)continue;
+            int j=(i-1)*6;
+            tri[j]=k-2;tri[j+1]=k-1;tri[j+2]=k;
+            tri[j+3]=k-1;tri[j+4]=k+1;tri[j+5]=k;
         }
-        return palm;
+        return new Mesh3(p,n,tri,color,.054f);
     }
     static void Digit(List<Mesh3> result,V3[] c,float[] radius,V3 wide,V3 outside,
         bool winter,int color,int sides,bool nail){
@@ -138,9 +178,28 @@ internal static class FishingHands3D {
             V3 side=(wide-axis*V3.Dot(wide,axis)).Unit;
             V3 thickness=V3.Cross(axis,side).Unit;
             float r=radius[k]*(winter?1.13f:1);
+            // Taper the joint and allow for the soft finger pad.
+            if(k==c.Length-4)r*=.952f;
+            if(k==c.Length-3)r*=1.025f;
             rings[k]=new Ring(c[k],side*(r*1.04f),thickness*r);
         }
-        Mesh3 digit=Skin(sides,rings,color,winter?.035f:.098f,winter?(byte)3:(byte)0,false,true);
+        Mesh3 raw=Skin(sides,rings,color,winter?.029f:.054f,winter?(byte)3:(byte)0,false,true);
+        int[] tints=new int[raw.Points.Length];
+        for(int i=0;i<tints.Length;i++){
+            int k=Math.Min(c.Length-1,i/sides);
+            float dorsal=V3.Dot(raw.Normals[i],outside);
+            float joint=k==2?.92f:k==3?1.036f:k==c.Length-4?.85f:k==c.Length-3?1f:.975f;
+            float ao=k<2?.98f:k==2?.99f:1;
+            float pad=.952f+.062f*dorsal;
+            if(winter){
+                int panel=k>=c.Length-3?0x48535a:dorsal>-.18f?0x768089:0x515e69;
+                tints[i]=LitColor(panel,ao*joint*(.96f+.115f*dorsal));
+            }else{
+                float flush=k==3||k>=c.Length-3?9:4;
+                tints[i]=LitColor(color,ao*joint*pad,flush);
+            }
+        }
+        Mesh3 digit=new Mesh3(raw.Points,raw.Normals,raw.Triangles,color,raw.Shine,raw.Pattern,tints);
         // Blend the root normals into the palm at construction time. This
         // removes a hard ring of shading where the thumb joins the thenar.
         Mesh3 palm=result[0];
@@ -152,45 +211,97 @@ internal static class FishingHands3D {
                 if(d2<best){best=d2;nearest=j;}
             }
             if(nearest>=0){
-                float weight=Math.Min(1,1.3f-(i/sides)*.20f)*(1-best/.00049f);
+                float weight=Math.Min(1,1.35f-(i/sides)*.235f)*(1-best/.00049f);
+                if(!winter)digit.VertexColors[i]=SkinMix(digit.VertexColors[i],palm.VertexColors[nearest],weight*.84f);
                 digit.Normals[i]=V3.Lerp(digit.Normals[i],palm.Normals[nearest],weight).Unit;
             }
         }
         result.Add(digit);
         if(winter||!nail)return;
-        // An arced plate attached to the distal phalanx, not a dot painted
-        // over its projection. It is hidden on the far side of the grip.
+        // Follow the true polygonal pad rather than intersecting a flat
+        // nail disk with it. Distal tip and cuticle each have a separate tint.
         int last=c.Length-1;
-        V3 tangent=(c[last]-c[last-2]).Unit;
-        V3 normal=(outside-tangent*V3.Dot(tangent,outside)).Unit;
-        V3 width=V3.Cross(tangent,normal).Unit;
-        float r0=radius[last-2];
-        V3 centre=c[last-2]+tangent*(r0*.19f)+normal*(r0*1.025f);
-        V3[] p=new V3[9],n=new V3[9];int[] tri=new int[24];
-        p[8]=centre*.001f;n[8]=normal;
-        for(int j=0;j<8;j++){
-            float a=(float)Math.Sin(j*Math.PI/4),b=(float)Math.Cos(j*Math.PI/4);
-            p[j]=(centre+width*(a*r0*.59f)+tangent*(b*r0*.61f)-normal*((a*a*.17f+Math.Max(0,b)*.16f)*r0))*.001f;
-            n[j]=(normal+width*(a*.45f)+tangent*(b*.18f)).Unit;
-            tri[j*3]=8;tri[j*3+1]=j;tri[j*3+2]=(j+1)%8;
+        V3[] p=new V3[15],n=new V3[15];int[] tri=new int[48],tint=new int[15];
+        float[] longitudinal={-.61f,-.32f,.11f,.64f,.78f};
+        int[] nailTint={0xbf816c,0xcf9983,0xe1aa96,0xe2b09c,0xe6c6a9};
+        for(int k=0;k<5;k++){
+            for(int j=0;j<3;j++){
+                float angle=(j-1)*(k==0?.34f:k==4?.44f:.57f);
+                float y=longitudinal[k]+(j==1?(k==0?-.12f:k==4?.09f:0):0);
+                int ring=last-2+(y<0?-1:0);
+                int idx=k*3+j;
+                V3 lower,upper,normalA,normalB;
+                PadPoint(digit,rings,sides,ring,outside,angle,out lower,out normalA);
+                PadPoint(digit,rings,sides,ring+1,outside,angle,out upper,out normalB);
+                float u=y<0?1+y:y;
+                V3 dir=V3.Lerp(normalA,normalB,u).Unit;
+                p[idx]=V3.Lerp(lower,upper,u)+dir*(j==1?.00058f:.00027f);
+                n[idx]=dir;
+                tint[idx]=LitColor(nailTint[k],j==1?1:.925f);
+                if(k==0||j==0)continue;
+                int q=(2*(k-1)+j-1)*6;
+                tri[q]=idx-4;tri[q+1]=idx-3;tri[q+2]=idx;
+                tri[q+3]=idx-4;tri[q+4]=idx;tri[q+5]=idx-1;
+            }
         }
-        result.Add(new Mesh3(p,n,tri,0xdbaa92,.145f));
+        result.Add(new Mesh3(p,n,tri,0xd49d88,.126f,0,tint));
+        // Two shallow folds follow the interphalangeal joint. Keep these
+        // small; the lower fingers are hidden behind the shaft in play.
+        if(sides==8){
+            for(int fold=0;fold<2;fold++){
+                V3[] skin=new V3[8],ns=new V3[8];
+                int[] face=new int[18];
+                for(int j=0;j<4;j++){
+                    V3 lo,hi,loNorm,hiNorm;
+                    float a=(j-1.5f)*(fold==0?.45f:.32f);
+                    PadPoint(digit,rings,sides,last-3,outside,a,out lo,out loNorm);
+                    PadPoint(digit,rings,sides,last-2,outside,a,out hi,out hiNorm);
+                    for(int edge=0;edge<2;edge++){
+                        float f=.073f+fold*.175f+.052f*edge+a*a*.18f;
+                        int k=2*j+edge;
+                        ns[k]=V3.Lerp(loNorm,hiNorm,f).Unit;
+                        skin[k]=V3.Lerp(lo,hi,f)+ns[k]*.00032f;
+                    }
+                    if(j==0)continue;
+                    int offset=(j-1)*6,cur=j*2;
+                    face[offset]=cur-2;face[offset+1]=cur-1;face[offset+2]=cur;
+                    face[offset+3]=cur-1;face[offset+4]=cur;face[offset+5]=cur+1;
+                }
+                result.Add(new Mesh3(skin,ns,face,fold==0?0xab7459:0xb7765e,.05f));
+            }
+        }
+    }
+    static void PadPoint(Mesh3 m,Ring[] rings,int sides,int k,V3 outside,float angle,out V3 p,out V3 normal){
+        Ring r=rings[k];
+        double theta=Math.Atan2(V3.Dot(r.V.Unit,outside),V3.Dot(r.U.Unit,outside))+angle;
+        float g=(float)((theta/(2*Math.PI)+2)*sides);
+        int i=(int)g; float t=g-i;
+        int a=k*sides+i%sides,b=k*sides+(i+1)%sides;
+        p=V3.Lerp(m.Points[a],m.Points[b],t);
+        normal=V3.Lerp(m.Normals[a],m.Normals[b],t).Unit;
     }
     static Mesh3[] Fingers(bool winter,bool pinch,float opening){
         var result=new List<Mesh3>(11);
-        int color=winter?0x55606c:0xd19774;
+        int color=winter?0x67737c:0xc38d6e;
         result.Add(Palm(winter,pinch,color,winter?(byte)3:(byte)0));
         if(pinch)Pinch(result,winter,opening,color);
         else Wrap(result,winter,opening,color);
+        if(winter){
+            result.Add(Thread(result[0],16,2*16+1,7,true,0x929ca2,.00072f));
+            result.Add(Thread(result[0],16,3*16+1,7,true,0x343e45,.00091f));
+            result.Add(Thread(result[0],16,4*16+1,7,true,0x949e9f,.00062f));
+            result.Add(Thread(result[0],16,16+2,4,false,0x424e55,.00070f));
+            result.Add(Thread(result[0],16,16+6,4,false,0x424e55,.00070f));
+        }
         return result.ToArray();
     }
     static void Wrap(List<Mesh3> parts,bool winter,float opening,int color){
         // Finger roots spread from index to pinky along the rod. Flexion
         // around the shaft is shorter for the fourth and fifth fingers.
         float[] x={30,9,-11,-29},radius={9.9f,10,9.3f,8.35f};
-        float[] angle={-29,3,39,78,117,155,182,203,214};
+        float[] angle={-29,3,39,78,117,151,174,191,201};
         float[] taper={1.06f,1,.97f,.935f,.94f,.875f,.88f,.72f,.33f};
-        float[] reach={.973f,1,.95f,.856f};
+        float[] reach={1.06f,1.068f,1.01f,.948f};
         for(int i=0;i<4;i++){
             V3[] c=new V3[angle.Length];
             float[] r=new float[c.Length];
@@ -219,20 +330,20 @@ internal static class FishingHands3D {
             Digit(parts,c,r,X,new V3(0,last.Y,last.Z).Unit,winter,color,6,true);
         }
         V3[] thumb={
-            new V3(-49,-35,23),new V3(-30,-18,31),new V3(-12,-9,30),
-            new V3(6,-4,30),new V3(19,-1,28),new V3(32,1,26),
-            new V3(40,1,26),new V3(44,0,27)
+            new V3(-51,-33,22),new V3(-31,-22,27),new V3(-12,-13,28),
+            new V3(5,-5,29),new V3(16,1,29),new V3(29,5,26),
+            new V3(37,9,24),new V3(41,10,23)
         };
         for(int i=0;i<thumb.Length;i++){
             float t=i/(float)(thumb.Length-1);
             thumb[i]=thumb[i]+new V3(-14,12,33)*(opening*t*t);
         }
-        Digit(parts,thumb,new[]{10f,16.8f,17,14.4f,11.5f,11.1f,8,3.8f},Y,Z,winter,color,8,true);
+        Digit(parts,thumb,new[]{10f,16.8f,16.3f,13.3f,12.1f,11.1f,8,3.8f},Y,Z,winter,color,8,true);
     }
     static void Pinch(List<Mesh3> parts,bool winter,float opening,int color){
         // Thumb opposes the index on the knob. Other fingers curl back into
         // the palm rather than copying the long cylindrical rod grip.
-        float gap=winter?-2.45f:1.55f;
+        float gap=winter?-2.75f:1.75f;
         V3[] index={new V3(-79,-21,26),new V3(-57,-29,21),new V3(-35,-32,16),
             new V3(-17,-25,10),new V3(-6,-21-gap,5),new V3(3,-20-gap,1),
             new V3(10,-17-gap,-2),new V3(14,-14-gap,-4)};
@@ -264,7 +375,7 @@ internal static class FishingHands3D {
         return new Ring(new V3(distance,offset,0),new V3(tilt,width,0),new V3(-tilt*.53f,0,height));
     }
     static Mesh3[] Sleeve(bool winter){
-        int cloth=winter?0x4b595f:0x5d5b44,hem=winter?0x303943:0x403f2d;
+        int cloth=winter?0x465258:0x575842,hem=winter?0x303943:0x393e2d;
         float scale=winter?1.11f:1;
         Ring[] folds={
             Fold(-14,23,17,0,0),Fold(-11,34,27,1,0),Fold(-8,37,29,1,0),
@@ -283,18 +394,24 @@ internal static class FishingHands3D {
         Ring[] tab={Fold(-7,37.5f,30,1,0),Fold(-5,39,31,1,0),
             Fold(5,39,31,1,0),Fold(6,37.8f,30.5f,1,0)};
         for(int i=0;i<tab.Length;i++){tab[i].U*=scale;tab[i].V*=scale;}
-        Mesh3 strap=Skin(8,tab,winter?0x627079:0x766e4c,.04f,3,false,false);
+        Mesh3 strap=Skin(10,tab,winter?0x627079:0x766e4c,.04f,3,false,false);
         V3 snap=Z*(31*scale);
         Mesh3 clasp=Skin(6,new[]{
             new Ring(snap-Z,X*4,Y*4),new Ring(snap+Z*1.2f,X*3.1f,Y*3.1f)
         },winter?0x869095:0x9d8e6d,.28f,0,false,true);
-        Mesh3 sleeve=Skin(8,main,cloth,.035f,3,false,false);
-        for(int i=8;i<sleeve.Points.Length-8;i++){
-            int ring=i/8;
-            V3 delta=X*((ring%2==0?1f:-1f)*.38f);
+        Mesh3 sleeve=Skin(10,main,cloth,.035f,3,false,false);
+        for(int i=10;i<sleeve.Points.Length-10;i++){
+            int ring=i/10;
+            float wrinkle=(float)Math.Cos(i*1.74+ring*.64);
+            sleeve.Points[i]+=sleeve.Normals[i]*(.002f*wrinkle);
+            V3 delta=X*((ring%2==0?1f:-1f)*.35f+.16f*wrinkle);
             sleeve.Normals[i]=(sleeve.Normals[i]+delta).Unit;
         }
-        return new[]{Skin(8,cuff,hem,.025f,4,true,false),sleeve,strap,clasp};
+        Mesh3 knitted=Skin(10,cuff,hem,.025f,4,true,false);
+        return new[]{knitted,sleeve,strap,clasp,
+            Thread(sleeve,10,2,main.Length,false,winter?0x33474e:0x424432,.00084f),
+            Thread(sleeve,10,4,main.Length,false,winter?0x626f72:0x716c50,.00069f),
+            Thread(knitted,10,20,6,true,winter?0x8c979b:0x898167,.00061f)};
     }
     public static void Draw(View3D v,Basis3 contact,bool left,bool winter,bool reeling,float amount=1f){
         Basis3 frame;
@@ -314,7 +431,13 @@ internal static class FishingHands3D {
             // Mirror across the grip, not across the whole screen. A summer
             // supporting hand comes from the opposite side of the rod.
             bool flip=left!=winter;
-            frame=new Basis3(contact.Origin,contact.X,flip?-contact.Y:contact.Y,contact.Z);
+            // Pronate around the rod, not the camera. The four fingertip pads
+            // become visible on one side of the reel seat, the thumb on
+            // the opposite side, with the stem still between digits 2/3.
+            float sine=winter?.335f:flip?-.265f:.480f;
+            float cosine=(float)Math.Sqrt(1-sine*sine);
+            V3 across=contact.Y*cosine+contact.Z*sine;
+            frame=new Basis3(contact.Origin,contact.X,flip?-across:across,contact.Z*cosine-contact.Y*sine);
         }
         V3 wrist=frame.Point((reeling?pinchWrist:gripWrist)*.001f);
         V3 elbow=new V3(left?-.48f:.54f,.355f,.28f);

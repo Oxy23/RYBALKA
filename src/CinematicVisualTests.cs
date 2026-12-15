@@ -17,7 +17,8 @@ partial class Game {
             Check(uniqueBodies.Add(Tuple.Create(body.Height,body.Girth,body.Head,body.Shoulder,body.Peduncle)),
                 "individually shaped geometry for catalog species "+i);
             FishSkins3D.Skin skin=FishSkins3D.Get(i);
-            Check(skin!=null&&skin.Texels.Length==FishSkins3D.Width*FishSkins3D.Height,"species skin asset "+i);
+            Check(skin!=null&&skin.Texels.Length==skin.PixelWidth*skin.PixelHeight,"species skin asset "+i);
+            if(i>=3&&i<=6)Check(skin.PixelWidth==560&&skin.PixelHeight==216,"high resolution hero skin "+i);
             int hash=17;
             for(int j=199;j<skin.Texels.Length;j+=211)hash=unchecked(hash*31+skin.Texels[j]);
             Check(uniqueSkins.Add(hash),"unique mapped skin for species "+i);

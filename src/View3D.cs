@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 // Meter-space camera. Model vertices persist independently of camera/frames;
@@ -11,13 +12,22 @@ internal struct V3 {
     public readonly float X,Y,Z;
     public V3(float x,float y,float z){X=x;Y=y;Z=z;}
     public float Length{get{return (float)Math.Sqrt(X*X+Y*Y+Z*Z);}}
-    public V3 Unit{get{float n=Length;return n>1e-8f?this/n:new V3(0,0,1);}}
+    public V3 Unit{
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get{
+            float n=Length;
+            if(!(n>1e-8f))return new V3(0,0,1);
+            float inv=1/n;
+            return new V3(X*inv,Y*inv,Z*inv);
+        }
+    }
     public static V3 operator +(V3 a,V3 b){return new V3(a.X+b.X,a.Y+b.Y,a.Z+b.Z);}
     public static V3 operator -(V3 a,V3 b){return new V3(a.X-b.X,a.Y-b.Y,a.Z-b.Z);}
     public static V3 operator -(V3 a){return new V3(-a.X,-a.Y,-a.Z);}
     public static V3 operator *(V3 a,float f){return new V3(a.X*f,a.Y*f,a.Z*f);}
     public static V3 operator *(float f,V3 a){return a*f;}
     public static V3 operator /(V3 a,float f){return a*(1/f);}
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float Dot(V3 a,V3 b){return a.X*b.X+a.Y*b.Y+a.Z*b.Z;}
     public static V3 Cross(V3 a,V3 b){return new V3(a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X);}
     public static V3 Lerp(V3 a,V3 b,float t){return a+(b-a)*t;}
@@ -25,7 +35,15 @@ internal struct V3 {
 internal struct Basis3 {
     public readonly V3 Origin,X,Y,Z;
     public Basis3(V3 origin,V3 x,V3 y,V3 z){Origin=origin;X=x;Y=y;Z=z;}
-    public V3 Direction(V3 local){return X*local.X+Y*local.Y+Z*local.Z;}
+    // Keep the original basis order, without the intermediate vectors
+    // for every transformed position and normal.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public V3 Direction(V3 local){
+        return new V3(X.X*local.X+Y.X*local.Y+Z.X*local.Z,
+                      X.Y*local.X+Y.Y*local.Y+Z.Y*local.Z,
+                      X.Z*local.X+Y.Z*local.Y+Z.Z*local.Z);
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public V3 Point(V3 local){return Origin+Direction(local);}
     public static Basis3 Along(V3 origin,V3 axis,V3 towardsCamera){
         V3 x=axis.Unit;
@@ -101,7 +119,7 @@ internal sealed class View3D:IDisposable {
     }
     float blendScale;
     int blendLeft,blendWidth;
-    int[] blendColumns,blendWeights;
+    int[] blendColumns,blendWeights,blendEmptyEnd;
     void PrepareBlendColumns(float scale,int left,int width){
         if(blendColumns!=null&&blendScale==scale&&blendLeft==left&&blendWidth==width)return;
         blendScale=scale;blendLeft=left;blendWidth=width;
@@ -113,7 +131,17 @@ internal sealed class View3D:IDisposable {
             blendColumns[x]=k;
             blendWeights[x]=s<0||k==Width-1?0:Math.Min(255,(int)((s-k)*256));
         }
+        // A thin line and a rod can leave most of the span between them
+        // untouched. For each output column, cache how far a run of eight
+        // transparent source pixels can safely skip, including both taps.
+        blendEmptyEnd=new int[width];
+        int end=0;
+        for(int x=0;x<width;x++){
+            while(end+1<width&&blendColumns[end+1]<=blendColumns[x]+6)end++;
+            blendEmptyEnd[x]=end;
+        }
     }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static uint MixPixel(uint a,uint b,uint weight){
         uint v=256-weight;
         const uint lanes=0x00ff00ff;
@@ -151,7 +179,12 @@ internal sealed class View3D:IDisposable {
                     int ix=blendColumns[x],next=ix<Width-1?ix+1:ix;
                     uint a=row[ix],b=row[next],c=below[ix],d=below[next];
                     uint union=a|b|c|d;
-                    if((union&0xff000000)==0)continue;
+                    if((union&0xff000000)==0){
+                        if(ix<=Width-8&&(row[ix+2]|row[ix+3]|row[ix+4]|row[ix+5]|row[ix+6]|row[ix+7]|
+                            below[ix+2]|below[ix+3]|below[ix+4]|below[ix+5]|below[ix+6]|below[ix+7])==0)
+                            x=blendEmptyEnd[x];
+                        continue;
+                    }
                     if(((a&b&c&d)>>24)==255&&(((a^b)|(a^c)|(a^d))&0x00fcfcfc)==0){
                         output[x]=a;continue;
                     }
@@ -183,11 +216,14 @@ internal sealed class View3D:IDisposable {
         }
         return p;
     }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static int Channel(int v){return v<0?0:v>255?255:v;}
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     float Tone(V3 norm,V3 point,float shine,byte pattern){
-        float direct=Math.Max(0,V3.Dot(sun,norm));
-        float rim=Math.Max(0,-norm.Z);
-        float spec=Math.Max(0,V3.Dot(half,norm));
+        float direct=V3.Dot(sun,norm),rim=-norm.Z,spec=V3.Dot(half,norm);
+        if(direct<0)direct=0;
+        if(rim<0)rim=0;
+        if(spec<0)spec=0;
         spec*=spec;spec*=spec;spec*=spec;
         float varied=0;
         if(pattern==2){
@@ -210,54 +246,81 @@ internal sealed class View3D:IDisposable {
         FishSkins3D.Skin texture=model.UV!=null&&model.UV.Length>=n?FishSkins3D.Get(model.SkinIndex):null;
         V3 nx=V3.Cross(transform.Y,transform.Z),ny=V3.Cross(transform.Z,transform.X),nz=V3.Cross(transform.X,transform.Y);
         if(V3.Dot(transform.X,nx)<0){nx=-nx;ny=-ny;nz=-nz;}
+        var normalBasis=new Basis3(default(V3),nx,ny,nz);
         for(int i=0;i<n;i++){
             V3 source=model.Points[i],p=transform.Point(source);
             float inv=p.Z>.075f?1/p.Z:0;
-            vertices[i]=new Vertex{Camera=p,X=CenterX+p.X*Focus*inv,Y=CenterY+p.Y*Focus*inv,Z=inv,
-                Tone=smooth?Tone((nx*model.Normals[i].X+ny*model.Normals[i].Y+nz*model.Normals[i].Z).Unit,source,model.Shine,model.Pattern):0};
-            if(smooth&&(gradient||texture!=null))SetLit(ref vertices[i],gradient?model.VertexColors[i]:model.Color);
+            vertices[i].X=CenterX+p.X*Focus*inv;
+            vertices[i].Y=CenterY+p.Y*Focus*inv;
+            vertices[i].Z=inv;
+            if(smooth){
+                vertices[i].Tone=Tone(normalBasis.Direction(model.Normals[i]).Unit,source,model.Shine,model.Pattern);
+                if(gradient||texture!=null)SetLit(ref vertices[i],gradient?model.VertexColors[i]:model.Color);
+            }else vertices[i].Camera=p;
             if(texture!=null){vertices[i].UZ=model.UV[i].X*inv;vertices[i].VZ=model.UV[i].Y*inv;}
         }
         int[] palette=gradient||texture!=null?null:Palette(model.Color);
         int[] indices=model.Triangles;
         int count=model.ActiveIndices<0?indices.Length:Math.Min(indices.Length,model.ActiveIndices);
         for(int i=0;i+2<count;i+=3){
-            Vertex a=vertices[indices[i]],b=vertices[indices[i+1]],c=vertices[indices[i+2]];
-            if(a.Z<=0||b.Z<=0||c.Z<=0)continue;
+            int a=indices[i],b=indices[i+1],c=indices[i+2];
+            if(vertices[a].Z<=0||vertices[b].Z<=0||vertices[c].Z<=0)continue;
             if(!smooth){
-                V3 fn=V3.Cross(b.Camera-a.Camera,c.Camera-a.Camera).Unit;
-                if(V3.Dot(fn,a.Camera)>0)fn=-fn;
-                a.Tone=b.Tone=c.Tone=Tone(fn,model.Points[indices[i]],model.Shine,model.Pattern);
+                V3 origin=vertices[a].Camera;
+                V3 fn=V3.Cross(vertices[b].Camera-origin,vertices[c].Camera-origin).Unit;
+                if(V3.Dot(fn,origin)>0)fn=-fn;
+                vertices[a].Tone=vertices[b].Tone=vertices[c].Tone=Tone(fn,model.Points[a],model.Shine,model.Pattern);
                 if(gradient||texture!=null){
-                    SetLit(ref a,gradient?model.VertexColors[indices[i]]:model.Color);
-                    SetLit(ref b,gradient?model.VertexColors[indices[i+1]]:model.Color);
-                    SetLit(ref c,gradient?model.VertexColors[indices[i+2]]:model.Color);
+                    SetLit(ref vertices[a],gradient?model.VertexColors[a]:model.Color);
+                    SetLit(ref vertices[b],gradient?model.VertexColors[b]:model.Color);
+                    SetLit(ref vertices[c],gradient?model.VertexColors[c]:model.Color);
                 }
             }
-            Triangle(a,b,c,palette,texture,model.Alpha);
+            // Sort indices, not three 48-byte vertices per face. Flat
+            // shading above still uses the original winding and point.
+            if(vertices[b].Y<vertices[a].Y){int t=a;a=b;b=t;}
+            if(vertices[c].Y<vertices[a].Y){int t=a;a=c;c=t;}
+            if(vertices[c].Y<vertices[b].Y){int t=b;b=c;c=t;}
+            Triangle(ref vertices[a],ref vertices[b],ref vertices[c],palette,texture,model.Alpha);
         }
     }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     static void SetLit(ref Vertex v,int c){
         float light=v.Tone/164f;
         v.R=((c>>16)&255)*light;v.G=((c>>8)&255)*light;v.B=(c&255)*light;
     }
-    void Triangle(Vertex a,Vertex b,Vertex c,int[] tone,FishSkins3D.Skin texture,byte opacity){
-        if(b.Y<a.Y){Vertex t=a;a=b;b=t;}
-        if(c.Y<a.Y){Vertex t=a;a=c;c=t;}
-        if(c.Y<b.Y){Vertex t=b;b=c;c=t;}
-        float area=(b.X-a.X)*(c.Y-a.Y)-(c.X-a.X)*(b.Y-a.Y);
+    // First/last inclusive pixel centres: clipped ceil(edge - .5) and
+    // floor(edge - .5). Reject offscreen end points before truncation.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static int FirstPixel(float coord){
+        float edge=coord-.5f;
+        int i=(int)edge;
+        return i<0?0:edge>i?i+1:i;
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static int LastPixel(float coord,int limit){
+        float edge=coord-.5f;
+        if(edge<0)return -1;
+        int i=(int)edge;
+        return i>=limit?limit-1:i;
+    }
+    void Triangle(ref Vertex a,ref Vertex b,ref Vertex c,int[] tone,FishSkins3D.Skin texture,byte opacity){
+        float dyb=b.Y-a.Y,dyc=c.Y-a.Y,dybc=c.Y-b.Y,dxb=b.X-a.X,dxc=c.X-a.X;
+        float area=dxb*dyc-dxc*dyb;
         if(Math.Abs(area)<.014f)return;
-        int startY=Math.Max(0,(int)Math.Ceiling(a.Y-.5f)),endY=Math.Min(Height-1,(int)Math.Floor(c.Y-.5f));
+        int startY=FirstPixel(a.Y),endY=LastPixel(c.Y,Height);
         if(startY>endY)return;
-        float ac=(c.X-a.X)/Math.Max(.0001f,c.Y-a.Y),ab=(b.X-a.X)/Math.Max(.0001f,b.Y-a.Y),bc=(c.X-b.X)/Math.Max(.0001f,c.Y-b.Y);
-        float dzx=((b.Z-a.Z)*(c.Y-a.Y)-(c.Z-a.Z)*(b.Y-a.Y))/area;
-        float dzy=((b.X-a.X)*(c.Z-a.Z)-(c.X-a.X)*(b.Z-a.Z))/area;
-        float dtx=((b.Tone-a.Tone)*(c.Y-a.Y)-(c.Tone-a.Tone)*(b.Y-a.Y))/area;
-        float dty=((b.X-a.X)*(c.Tone-a.Tone)-(c.X-a.X)*(b.Tone-a.Tone))/area;
+        float ac=dxc/(dyc<.0001f?.0001f:dyc);
+        float ab=dxb/(dyb<.0001f?.0001f:dyb);
+        float bc=(c.X-b.X)/(dybc<.0001f?.0001f:dybc);
+        float dzx=((b.Z-a.Z)*dyc-(c.Z-a.Z)*dyb)/area;
+        float dzy=(dxb*(c.Z-a.Z)-dxc*(b.Z-a.Z))/area;
+        float dtx=((b.Tone-a.Tone)*dyc-(c.Tone-a.Tone)*dyb)/area;
+        float dty=(dxb*(c.Tone-a.Tone)-dxc*(b.Tone-a.Tone))/area;
         bool gradient=tone==null;
         float rx=0,ry=0,gx=0,gy=0,bx=0,by=0,ux=0,uy=0,vx=0,vy=0;
         if(gradient){
-            float iy=1/area,dyb=b.Y-a.Y,dyc=c.Y-a.Y,dxb=b.X-a.X,dxc=c.X-a.X;
+            float iy=1/area;
             rx=((b.R-a.R)*dyc-(c.R-a.R)*dyb)*iy;ry=(dxb*(c.R-a.R)-dxc*(b.R-a.R))*iy;
             gx=((b.G-a.G)*dyc-(c.G-a.G)*dyb)*iy;gy=(dxb*(c.G-a.G)-dxc*(b.G-a.G))*iy;
             bx=((b.B-a.B)*dyc-(c.B-a.B)*dyb)*iy;by=(dxb*(c.B-a.B)-dxc*(b.B-a.B))*iy;
@@ -266,13 +329,19 @@ internal sealed class View3D:IDisposable {
                 vx=((b.VZ-a.VZ)*dyc-(c.VZ-a.VZ)*dyb)*iy;vy=(dxb*(c.VZ-a.VZ)-dxc*(b.VZ-a.VZ))*iy;
             }
         }
+        // Cache material metadata per triangle; the scanline hot loop no
+        // longer dereferences the texture object for each shaded pixel.
+        int texWidth=texture==null?0:texture.PixelWidth,texHeight=texture==null?0:texture.PixelHeight;
+        int txMax=texWidth-1,tyMax=texHeight-1;
+        bool closeSkin=texWidth>FishSkins3D.Width;
+        int[] texels=texture==null?null:texture.Texels;
         DrawnTriangles++;
         for(int y=startY;y<=endY;y++){
             float scan=y+.5f;
             float one=a.X+(scan-a.Y)*ac;
             float two=scan<b.Y?a.X+(scan-a.Y)*ab:b.X+(scan-b.Y)*bc;
-            int first=Math.Max(0,(int)Math.Ceiling(Math.Min(one,two)-.5f));
-            int last=Math.Min(Width-1,(int)Math.Floor(Math.Max(one,two)-.5f));
+            if(one>two){float swap=one;one=two;two=swap;}
+            int first=FirstPixel(one),last=LastPixel(two,Width);
             if(first>last)continue;
             if(first<minX)minX=first;if(last>maxX)maxX=last;
             if(y<minY)minY=y;if(y>maxY)maxY=y;
@@ -286,18 +355,36 @@ internal sealed class View3D:IDisposable {
                 for(;idx<=max;idx++,z+=dzx,red+=rx,green+=gx,blue+=bx,uow+=ux,vow+=vx,m+=dtx){
                     if(z<=depth[idx])continue;
                     depth[idx]=z;
-                    float inv=1/Math.Max(.007f,z),u=uow*inv,v=vow*inv;
-                    // Keep the eye, lip and gill geometry as the source of
-                    // head detail; texture only blends in across the flank.
-                    float mix=Math.Max(0,Math.Min(.83f,(u-.145f)*4.35f));
-                    int ix=(int)(u*(FishSkins3D.Width-1)+.5f),iy=(int)(v*(FishSkins3D.Height-1)+.5f);
-                    if(ix<0)ix=0;else if(ix>=FishSkins3D.Width)ix=FishSkins3D.Width-1;
-                    if(iy<0)iy=0;else if(iy>=FishSkins3D.Height)iy=FishSkins3D.Height-1;
-                    int albedo=texture.Texels[iy*FishSkins3D.Width+ix];
+                    float inv=1/(z<.007f?.007f:z),u=uow*inv,v=vow*inv;
+                    // Keep the iris and mouth fully geometric. On the snout
+                    // use only the micro-detail of an eye-free cheek sample.
+                    float mix=closeSkin?.34f+u*2.7f:(u-.14f)*8.8f;
+                    if(mix<0)mix=0;else if(mix>.84f)mix=.84f;
+                    float sampleU=u;
+                    if(u<.20f)sampleU=closeSkin?.20f+(.20f-u)*.39f:.16f+.2f*u;
+                    float fx=sampleU*(txMax);
+                    float fy=v*(tyMax);
+                    if(fx<0)fx=0;else if(fx>txMax)fx=txMax;
+                    if(fy<0)fy=0;else if(fy>tyMax)fy=tyMax;
+                    int ix=(int)fx,iy=(int)fy,p=iy*texWidth+ix;
+                    int q=iy==tyMax?p:p+texWidth,step=ix==txMax?0:1;
+                    uint wx=(uint)((fx-ix)*256),wy=(uint)((fy-iy)*256);
+                    uint row0=MixPixel((uint)texels[p],(uint)texels[p+step],wx);
+                    uint row1=MixPixel((uint)texels[q],(uint)texels[q+step],wx);
+                    uint albedo=MixPixel(row0,row1,wy);
+                    // The clear mucus layer reflects the sky, not a brighter
+                    // version of the pigment. Scale edges locally break up
+                    // that glint without screen-space grain or frame noise.
                     float l=m/164f;
-                    int rr=Channel((int)(red+(((albedo>>16)&255)*l-red)*mix));
-                    int gg=Channel((int)(green+(((albedo>>8)&255)*l-green)*mix));
-                    int bb=Channel((int)(blue+((albedo&255)*l-blue)*mix));
+                    float bounce=v>.46f?(v-.46f)*.61f:0;
+                    l+=bounce;
+                    float slope=(int)((row0>>8)&255)-(int)((row1>>8)&255);
+                    float peak=l-bounce-1.10f+slope*.0025f;
+                    float wet=peak>0?Math.Min(77,peak*peak*245):0;
+                    float detail=slope*(.13f-.05f*mix)+bounce*57;
+                    int rr=Channel((int)(red+(((albedo>>16)&255)*l-red)*mix+detail+wet*.90f));
+                    int gg=Channel((int)(green+(((albedo>>8)&255)*l-green)*mix+detail+wet));
+                    int bb=Channel((int)(blue+((albedo&255)*l-blue)*mix+detail+wet*1.10f));
                     int color=unchecked((int)0xff000000)|(rr<<16)|(gg<<8)|bb;
                     layer[idx]=opacity==255?color:BlendMembrane(layer[idx],color,opacity);
                 }

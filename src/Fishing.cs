@@ -6,11 +6,14 @@ using System.Windows.Forms;
 partial class Game {
     enum Play {Ready,Walk,Charge,Air,Drill,Wait,Bite,Fight,Result}
     Play state;
-    const double LandingDuration=1.45;
+    const double LandingDuration=1.90;
     double landingStart=double.NegativeInfinity;
+    bool gaffRequested;
+    double gaffSelectedProgress;
+    bool GaffAvailable{get{return Winter&&grams>=1400&&LandingActive;}}
     bool LandingActive{get{return state==Play.Result&&clock<landingStart+LandingDuration;}}
     double LandingProgress{get{return Clamp((clock-landingStart)/LandingDuration,0,1);}}
-    void SkipLanding(){landingStart=double.NegativeInfinity;}
+    void SkipLanding(){landingStart=double.NegativeInfinity;gaffRequested=false;}
     const int TrapLimit=5;
     int TrapCount {get{return CountSectorTraps();}}
     Hole Trap(int number){return FindSectorTrap(number);}
@@ -269,7 +272,7 @@ partial class Game {
     }
     void Miss(string s){ResetRod();Tell(s);Sound(4);}
     void Land(){
-        state=Play.Result;held=false;elapsed=0;notice=0;landingStart=clock;
+        state=Play.Result;held=false;elapsed=0;notice=0;landingStart=clock;gaffRequested=false;gaffSelectedProgress=0;
         record=grams>best[species];
         price=ValueOf(species,grams);
         fishXP=CatchExperience(species,grams,perfect);

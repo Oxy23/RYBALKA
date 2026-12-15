@@ -149,6 +149,8 @@ partial class Game{
             using(var vibMotion=new Game(true))vibMotion.VibMotionTests(report);
             using(var echo=new Game(true))echo.BottomEchoTests(report);
             using(var reel=new Game(true))reel.ReelContinueTests(report);
+            using(var net=new Game(true))net.NetLandingTests(report);
+            using(var gaff=new Game(true))gaff.GaffLandingTests(report);
             CombatTests(report);
             using(var fight=new Game(true))fight.FightDifficultyTests(report);
             using(var economy=new Game(true))economy.EconomyTests(report);

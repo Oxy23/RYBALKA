@@ -173,6 +173,9 @@ partial class Game : Form {
         if(k==Keys.F11){FullScreen();return;}
         if(LandingActive){
             if(k==Keys.Space||k==Keys.Escape){SkipLanding();Invalidate();}
+            else if(k==Keys.G&&GaffAvailable&&!gaffRequested&&LandingProgress<=.56){
+                gaffRequested=true;gaffSelectedProgress=LandingProgress;Invalidate();
+            }
             return;
         }
         if(overlay==5&&BagSearchKey(k))return;

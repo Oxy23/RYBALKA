@@ -4,6 +4,39 @@ using System.Text;
 using System.Windows.Forms;
 
 partial class Game {
+    void NetLandingTests(StringBuilder log){
+        season=1;SelectWater(0);StartTrip();SetGear(2);
+        px=660;py=474;BeginWait();species=6;grams=3100;fishX=660;fishY=474;
+        int previousTotal=total,previousCoins=coins;Land();
+        var nearWater=LandingPose(.37);
+        var raised=LandingPose(.88);
+        Check(Math.Abs(nearWater.rig.X.Y)<.21f&&Math.Abs(raised.rig.X.Y)<.21f,
+            "open water fish stays horizontal before and after the scoop");
+        Check(View3D.Project(raised.rig.Origin).Y+80<View3D.Project(nearWater.rig.Origin).Y,
+            "the net carries the fish upward after capture");
+        Step(LandingDuration*.37);Shot("summer-fish-near-net");
+        Step(LandingDuration*.51);Shot("summer-fish-supported-in-net");
+        Check(LandingActive&&foregroundTriangles>400,"fish and net remain real geometry during lift");
+        Check(total==previousTotal&&coins==previousCoins,"the lift has not claimed the fish");
+        SkipLanding();
+        Check(state==Play.Result&&!LandingActive&&total==previousTotal,"skip exposes the same unsold catch");
+        log.AppendLine("summer scoop: surface approach, horizontal supported lift, no reward during animation OK");
+    }
+    void GaffLandingTests(StringBuilder log){
+        season=3;SelectWater(0);StartTrip();SetGear(7);
+        px=feetX=ax=675;py=feetY=ay=482;holes.Add(new Hole(px,py));BeginWait();
+        species=5;grams=4200;Land();
+        int oldTotal=total,oldCoins=coins;
+        Check(GaffAvailable&&!gaffRequested,"gaff is optional and available for a large ice catch");
+        Key(Keys.G);
+        Check(gaffRequested&&LandingActive,"G requests visual gaff support");
+        Step(LandingDuration*.81);Shot("winter-fish-supported-by-gaff");
+        Check(total==oldTotal&&coins==oldCoins&&foregroundTriangles>400,
+            "gaff never claims the fish and uses rasterized geometry");
+        SkipLanding();grams=340;Land();Key(Keys.G);
+        Check(!GaffAvailable&&!gaffRequested,"small catch is not targeted by the gaff");
+        log.AppendLine("winter gaff: optional input, large catch only, no automatic sale OK");
+    }
     void ReelContinueTests(StringBuilder log){
         savePath=Path.GetFullPath("tests/reel-continue-fixture.txt");
         string[] extras={"",".reels",".kits",".waters",".angler",".angler.tmp",".tmp"};
@@ -39,9 +72,9 @@ partial class Game {
             Check(View3D.Project(LandingFishPosition(.83)).Y+110<View3D.Project(LandingFishPosition(0)).Y,
                 "fish visibly clears the ice, not a stationary 3D card");
             Key(Keys.Enter);Check(state==Play.Result&&coins==startingCoins,"no accidental sale during lift");
-            Step(.34);Shot("catch-fish-emerging");
+            Step(LandingDuration*.26);Shot("catch-fish-emerging");
             Check(LandingActive&&foregroundTriangles>120,"real fish mesh drawn while crossing the waterline");
-            Step(.72);Shot("catch-fish-on-line");
+            Step(LandingDuration*.53);Shot("catch-fish-on-line");
             Check(LandingActive&&foregroundTriangles>120,"real fish mesh drawn above the ice");
             Step(LandingDuration+.015);
             Check(!LandingActive&&state==Play.Result,"lift ends before result actions are enabled");

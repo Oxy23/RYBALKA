@@ -22,55 +22,64 @@ partial class Game {
         double size=Math.Sqrt(Math.Max(.01,grams*.001));
         float length=(float)Clamp(.22+.14*size,.24,ice?.58:Math.Min(1.04,.47*z));
 
-        // First lift at the point of contact. The camera approaches only once
-        // the tail clears the water. Position and projection share one timeline
-        // for every render resolution and every fish size.
-        double pivot=EaseView((t-.015)/.45);
-        double lift=EaseView(t/.67);
-        double close=EaseView((t-.37)/.46);
-        double dry=EaseView((t-.32)/.27);
-        double kick=EaseView((t-.22)/.14)*(1-EaseView((t-.63)/.32));
-        double swing=dry*(.27-.18*t)*Math.Sin(14.1*(t-.292));
-        double heading=viewFishYaw+(Math.Cos(viewFishYaw)<0?Math.PI-viewFishYaw:-viewFishYaw)*pivot;
-        heading+=.23*Math.Sin(8*t+.44)+.09*dry*Math.Sin(21*t);
-        double pitch=.079+(Math.PI*.5-.079)*pivot+swing;
+        // Lead the fish near the surface before transferring its weight.
+        // Screen targets are for the mouth, so turning a long fish does not
+        // lift its tail through the surface ahead of its head.
+        double pivot=EaseView((t-.05)/(ice?.55:.58));
+        double lift=EaseView((t-(ice?.08:.43))/(ice?.76:.49));
+        double close=EaseView((t-.18)/.56);
+        double settling=EaseView((t-.43)/.33);
+        double kick=EaseView((t-.14)/.23)*(1-EaseView((t-.60)/.32));
+        bool flatBody=species==105||species>=122&&species<=127||species==145||species==158;
+        double handed=species==124?-1:flatBody?1:Math.Cos(viewFishYaw)<0?-1:1;
+        double naturalYaw=handed<0?Math.PI-.29:.29;
+        // Enter the confined hole from depth, not sideways across its icy rim.
+        double openingDirection=ice?.93*(1-EaseView((t-.07)/.43)):0;
+        double introYaw=viewFishYaw;
+        while(introYaw-naturalYaw>Math.PI)introYaw-=2*Math.PI;
+        while(introYaw-naturalYaw<-Math.PI)introYaw+=2*Math.PI;
+        double heading=introYaw+(naturalYaw-introYaw)*EaseView(t/.36);
+        heading+=handed*(openingDirection+.30*kick*Math.Sin(t*10)+.10*settling*Math.Sin(t*12));
+        double pitch=ice?.20+.87*pivot+.10*kick*Math.Sin(11*t):
+            -.015+.12*pivot+.065*kick*Math.Sin(11*t);
         float co=(float)Math.Cos(heading),si=(float)Math.Sin(heading);
         float c=(float)Math.Cos(pitch),s=(float)Math.Sin(pitch);
         V3 along=new V3(co*c,s,si*c);
         V3 below=new V3(-co*s,c,-si*s);
         V3 side=new V3(-si,0,co);
-        // Keep the hook high and let the shoulders and flank roll around the line.
-        // The twist rises with the first tail kick and damps before the result.
-        double handed=Math.Cos(viewFishYaw)<0?-1:1;
-        float twist=(float)(handed*(.41*kick+.21*dry+.26*kick*Math.Sin(16*(t-.32))));
+        float twist=(float)(handed*((ice?.29:.16)*kick+.10*settling+
+            .18*kick*Math.Sin(14*(t-.21))));
+        // Flounders settle onto their wide side, with the eye side facing
+        // upward, instead of balancing on edge through the mesh of the net.
+        if(!ice&&flatBody)twist-=(float)(handed*(species==124?1.17:.94)*settling);
         float a=(float)Math.Cos(twist),b=(float)Math.Sin(twist);
 
-        double targetPixels=Clamp(222+60*size,234,356);
+        double targetPixels=Clamp(285+61*size,313,408);
         float cameraZ=(float)(z+(759*length/targetPixels-z)*close);
-        double currentPixels=759*length/cameraZ;
-        float cx=(float)(x+(640-x)*lift+dry*(along.X*currentPixels*.40+13*Math.Sin((t-.49)*9)));
-        float cy=(float)(y-6+(286-y+6)*lift-18*dry*Math.Sin((t-.43)*8.7));
-        if(!ice){
-            // A large catch can turn nose-first into the camera on the last
-            // frame of the fight. Bound the projected jaw, not the midpoint,
-            // without moving the real water contact or changing catch size.
-            float jawZ=cameraZ-along.Z*length*.5f;
-            float maxCentreY=356+324*jawZ/cameraZ+along.Y*(float)currentPixels*.5f;
-            cy=Math.Min(cy,maxCentreY);
-        }
-        V3 centre=View3D.At(cx,cy,cameraZ);
+        double contact=EaseView((t-.18)/.48);
+        float jawZ=cameraZ-along.Z*length*.50f;
+        double jawX=x+(640-x)*lift+handed*(-68*contact+9*kick*Math.Sin(10*t));
+        if(!ice)jawX-=handed*56*contact;
+        jawX=Clamp(jawX,138,1142);
+        // Keep the fish and the supporting tool in the middle rather than
+        // suspending the fish high against the horizon at the end.
+        float jawY=(float)(y+(Math.Min(y-(ice?195:103),ice?184:300)-y)*lift);
+        if(!ice)jawY+=(float)((1-lift)*(4+3.4*Math.Sin(t*13)));
+        if(ice)jawY+=(float)((1-pivot)*.9+kick*4*Math.Sin(t*19)-31*EaseView((t-.58)/.27));
+        V3 mouthTarget=View3D.At((float)jawX,Math.Min(653,Math.Max(112,jawY)),jawZ);
+        V3 centre=mouthTarget+along*(length*.50f);
         return new LandingPose3D{
             rig=new Basis3(centre,along,below*a+side*b,side*a-below*b),
             surface=surface,length=length,
-            phase=species*.491+22*t-6*t*t,
-            effort=(float)Clamp(.71-.38*t+kick*(.29+.12*Math.Sin(24*t)),.25,1)
+            phase=species*.491+22*t-7*t*t,
+            effort=(float)Clamp(.45-.25*t+kick*(.41+.12*Math.Sin(22*t)),.18,1)
         };
     }
 
     // Test/preview marker in camera coordinates, not a second animated object.
     V3 LandingFishPosition(double progress){return LandingPose(progress).rig.Origin;}
 
-    readonly V3[] landingLine=new V3[2],landingRing=new V3[41];
+    readonly V3[] landingLine=new V3[9],landingRing=new V3[41];
     static readonly Mesh3 landingDrop=new Mesh3(
         new[]{new V3(0,-1.34f,0),new V3(-.82f,.12f,0),new V3(0,.12f,-.79f),
               new V3(.82f,.12f,0),new V3(0,.12f,.79f),new V3(0,.88f,0)},
@@ -92,8 +101,8 @@ partial class Game {
         // waterline, then the smaller beads shedding from the hanging tail.
         for(int i=0;i<32;i++){
             bool bead=i>=22;
-            double born=bead?.49+(i-22)*.039:.044+i*.018;
-            float age=(float)((progress-born)*1.45);
+            double born=bead?.56+(i-22)*.034:.095+i*.020;
+            float age=(float)((progress-born)*LandingDuration);
             if(age<0||age>.43f)continue;
             float dx=(float)Math.Cos(i*2.39996),dz=(float)Math.Sin(i*2.39996);
             V3 source;
@@ -120,9 +129,19 @@ partial class Game {
         var v=BeginTackleView();
         LandingWater3D(v,p,progress);
         V3 mouth=FishingWorldModels3D.DrawFish(v,p.rig,group[species],species,p.length,p.phase,p.effort,p.surface.Y);
-        landingLine[0]=mouth;
-        landingLine[1]=View3D.At((float)(640+14*Math.Sin(5*progress)),-12,mouth.Z+.087f);
-        v.Strand(landingLine,2,0xe6ecd5,.95f);
+        double gearProgress=0;
+        if(!Winter)LandingGear3D.DrawNet(v,p.rig.Origin,p.rig.X,p.length,(float)progress);
+        else if(gaffRequested){
+            gearProgress=Clamp((progress-gaffSelectedProgress)/Math.Max(.42,1-gaffSelectedProgress),0,1);
+            WinterGaff3D.Draw(v,mouth,(float)gearProgress);
+        }
+        V3 lineFrom=View3D.At((float)(640+(Winter?14:145)*Math.Sin(.8+5*progress)),-12,mouth.Z+.087f);
+        float slack=(float)EaseView(((Winter?gearProgress:progress)-.65)/.25)*.056f;
+        for(int i=0;i<landingLine.Length;i++){
+            float u=i/(float)(landingLine.Length-1);
+            landingLine[i]=V3.Lerp(mouth,lineFrom,u)+new V3(0,4*u*(1-u)*slack,0);
+        }
+        v.Strand(landingLine,landingLine.Length,0xe6ecd5,.95f);
         FinishTackleView(v);
     }
 }

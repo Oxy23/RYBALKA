@@ -150,8 +150,15 @@ partial class Game {
         if(dialogBase==null||dialogBase.Width!=width||dialogBase.Height!=height){
             SizeBackdrop(ref dialogBase,ref dialogPixels,width,height);
             cachedPanel=0;
+            shopBackdropScene=-1;
         }
-        if(cachedPanel!=overlay){
+        if(overlay==3){
+            // The store's opaque panorama covers the fishing scene completely.
+            // Don't render a hidden 3D frame or rebuild the same backdrop on B.
+            ShopBackdrop(scale,x0,y0);
+            cachedPanel=overlay;
+        }else if(cachedPanel!=overlay){
+            shopBackdropScene=-1;
             using(Graphics layer=Graphics.FromImage(dialogBase)){
                 RenderScene(layer,width,height,scale,x0,y0);
                 Shade();
@@ -200,7 +207,11 @@ partial class Game {
         World(mapVisible||bakedNight>0?0:night);
         if(menu)Home();else if(overlay==0&&!paused&&state!=Play.Result)CinematicHud();
         if(!menu&&state==Play.Result&&!LandingActive){Shade();Result();}
-        else if(!menu&&LandingActive)Txt("Пробел   Пропустить",41,688,14,HudWhite);
+        else if(!menu&&LandingActive){
+            Txt("Пробел   Пропустить",41,688,14,HudWhite);
+            if(GaffAvailable&&!gaffRequested&&LandingProgress<=.56)
+                Txt("G   Подхватить багром",41,658,16,HudWhite);
+        }
         if(paused){Shade();PauseScreen();}
         if(notice>0&&!menu&&overlay==0&&!paused&&state!=Play.Result)HudNotice();
     }
