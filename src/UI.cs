@@ -138,7 +138,7 @@ partial class Game {
         if(FishingNow&&MetalIce&&showStroke)StrokePanel();
         if(FishingNow&&!IceJig){
             Tile(22,340,262,70,Ink,235);
-            Txt("ЛКМ    Сматывать леску",153,359,16,Ice,true);
+            Txt("ЛКМ    Мотать   •   Shift    Быстрее",153,359,14,Ice,true);
             Txt("F    Прикормить точку",153,387,16,Ice,true);
         }
         if(state==Play.Ready||FishingNow&&!IceJig||state==Play.Fight)DragPanel();
@@ -173,8 +173,8 @@ partial class Game {
         Txt("Запас лески   "+N(remaining)+" м",785,625,17,remaining<reserve*.2?Red:Light);
         Bar(785,641,215,remaining/(startDistance+reserve),remaining<reserve*.2?Red:Ice);
         Txt("Фрикцион   •   колесо, A / D",785,676,15,Ice);
-        Txt(slip?"Отдача лески":reelSpeed>.06?"Подмотка":"Шпуля",1141,625,15,Ice,true);
-        Txt(slip?N(spoolSpeed)+" м/с":reelSpeed>.06?N(reelSpeed)+" м/с":"Удержание",1141,663,20,slip?Gold:Aqua,true);
+        Txt(slip?"Отдача лески":reelSpeed>.06?(ReelPace>1?"Быстрая подмотка":"Подмотка"):"Шпуля",1141,625,15,Ice,true);
+        Txt(slip?N(spoolSpeed)+" м/с":reelSpeed>.06?N(reelSpeed)+" м/с":"ЛКМ   •   Shift быстрее",1141,663,reelSpeed>.06||slip?20:14,slip?Gold:Aqua,true);
     }
     void Actions(){
         Card(22,600,1234,100);
@@ -196,7 +196,7 @@ partial class Game {
             case Play.Drill:a="Бурение   "+(int)(100*drilled)+"%";b=heat>.76?"Отпустите ЛКМ, дайте буру остыть":"Держите ЛКМ, следите за нагревом";meter=heat;color=heat>.76?Red:Aqua;break;
             case Play.Bite:
             case Play.Wait:
-                if(IceJig){a=gear[method]+"   •   "+(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":foods[bait]);b="Дно   "+N(baseDepth)+" м    •    "+BottomName(HabitatAt(px,py,baseDepth))+"    •    Спуск   "+N(depth)+" м";break;}
+                if(IceJig){a=gear[method]+"   •   "+(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":foods[bait]);b="Дно   "+N(baseDepth)+" м    •    "+BottomName(HabitatAt(px,py,baseDepth))+"    •    Спуск   "+N(depth)+" м    •    Shift + ЛКМ";break;}
                 a=gear[method]+"   •   "+BaitLabelWithWeight(bait);b="Дно   "+N(LakeDepth(px,py))+" м    •    "+BottomName(HabitatAt(px,py,LakeDepth(px,py)))+"    •    "+(method==4?"Слабина "+(int)(slack*100)+"%":"Остаток лески "+(int)(lineLeft*100)+"%");break;
 
         }
@@ -241,6 +241,7 @@ partial class Game {
         Txt((perfect?"Точная подсечка    •    ":"")+"Опыт  +"+fishXP,640,prize?500:486,17,Aqua,true);
         Btn(391,527,236,72,"Продать   +"+price,()=>Claim(false),true,20);
         Btn(649,527,240,72,"Отпустить   +"+ReleaseExperience(fishXP)+" XP",()=>Claim(true),false,18);
+        if(IceJig&&Near(px,py)!=null)Txt("После улова вы останетесь у этой лунки",640,620,15,Ice,true);
     }
     void DialogBackdrop(){
         Card(65,49,1150,622,Panel,0x6991a5,255);
@@ -333,7 +334,7 @@ partial class Game {
         DialogFrame("Как ловить");
         string[] lines={
         "Выберите место на воде. Круги от малька выдают хищника. C меняет заброс. Отпустите ЛКМ в зелёной зоне.",
-        "Двигайте удочку мышью. ЛКМ сматывает леску. ПКМ управляет рывком и подсечкой.",
+        "Двигайте удочку мышью. ЛКМ сматывает леску, Shift + ЛКМ ускоряет подмотку. ПКМ — рывок и подсечка.",
         "Ведите удочку за рыбой и опускайте при рывке. Колесо и A / D меняют фрикцион. На 30 шпуля заблокирована.",
         "Для спиннинга чередуйте подмотку и паузы. Джиг и пилькер подбрасывайте ПКМ раз в 1–2 секунды.",
         "На течении подтягивайте мушку каждые 2 секунды. Фидером забрасывайте в одно прикормленное место.",

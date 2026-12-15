@@ -1,0 +1,79 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
+
+partial class Game {
+    void ReelContinueTests(StringBuilder log){
+        savePath=Path.GetFullPath("tests/reel-continue-fixture.txt");
+        string[] extras={"",".reels",".kits",".waters",".angler",".angler.tmp",".tmp"};
+        try{
+            foreach(string extra in extras)File.Delete(savePath+extra);
+            const double dt=.02;
+            var shift=new KeyEventArgs(Keys.ShiftKey);
+            mx=640;my=510;handX=mx;handY=my;
+            season=3;SelectWater(4);StartTrip();SetGear(7);
+            ax=feetX=px=760;ay=feetY=py=408;
+            Hole hole=new Hole(px,py);holes.Add(hole);
+            Press();Release();
+            Check(state==Play.Wait&&CloseIce,"entered the ice hole");
+            OnKeyDown(shift);double start=depth;Step(.20);
+            Check(Math.Abs(depth-start)<1e-8,"Shift alone does not reel");
+            OnKeyUp(shift);
+            Press();Step(.20);double normal=(start-depth)/.20;Release();
+            start=depth;Press();OnKeyDown(shift);Step(.20);
+            double swift=(start-depth)/.20;
+            Check(swift>normal*1.63&&swift<normal*1.67,"Shift speeds the winter line by 65 percent");
+            OnKeyUp(shift);start=depth;Step(.20);Release();
+            Check(Math.Abs((start-depth)/.20-normal)<.005,"release Shift while winding");
+
+            upgrades[4]=1;sonarOn=true;zoomMode=3;zoom=true;sensitivity=4;
+            depth=baseDepth-.11; // a setting near the bottom, beyond the default drop
+            for(int i=0;i<45;i++)Step(dt);
+            double expectedDepth=depth;int expectedBait=bait;
+            var originalScene=bottomScene;
+            int history=logCount,startingCoins=coins,startingXP=xp,startingTotal=total;
+            species=4;grams=820;Land();
+            int payout=price,earned=fishXP;
+            Shot("catch-same-hole");
+            mx=509;my=560;ClickGame();Release();
+            Check(state==Play.Wait&&CloseIce&&Near(px,py)==hole&&px==hole.x&&py==hole.y,
+                "click Sell resumes the same close-up, not the map");
+            Check(method==7&&bait==expectedBait&&Math.Abs(depth-expectedDepth)<.001
+                &&bottomScene==originalScene&&logCount==history&&zoomMode==3&&sensitivity==4&&sonarOn,
+                "preserve setup, sonar settings, history and resident tracks");
+            Check(lureDepth<.10&&descending&&wetAge==0&&settleUntil>=12&&echoStage==0&&!held,
+                "fresh drop and settling period after sale");
+            Check(coins==startingCoins+payout&&xp==startingXP+earned&&total==startingTotal+1,
+                "one sold catch paid and credited");
+            Key(Keys.Enter);Check(coins==startingCoins+payout&&total==startingTotal+1,"cannot sell twice");
+            LoadProfile();Check(coins==startingCoins+payout&&total==startingTotal+1,"sale saved");
+            for(int i=0;i<40;i++)Step(dt);
+            Shot("catch-back-at-hole");
+
+            species=4;grams=650;Land();
+            Key(Keys.L);
+            Check(state==Play.Wait&&CloseIce&&Near(px,py)==hole&&total==startingTotal+2&&coins==startingCoins+payout,
+                "release also continues without adding sale money");
+            Key(Keys.R);Check(state==Play.Ready&&!CloseIce&&Near(px,py)==hole,"R still leaves the close-up");
+
+            season=1;SelectWater(0);StartTrip();SetGear(2);
+            px=710;py=445;BeginWait();
+            start=lineLeft;Press();Step(.15);normal=(start-lineLeft)/.15;Release();
+            start=lineLeft;OnKeyDown(shift);Press();Step(.15);swift=(start-lineLeft)/.15;Release();OnKeyUp(shift);
+            Check(swift>normal*1.63&&swift<normal*1.67,"Shift speeds summer retrieve");
+            species=4;grams=530;Land();Claim(false);
+            Check(state==Play.Ready&&!CloseIce,"open water keeps the normal cast cycle");
+
+            TrialFight(450,27);Press();for(int i=0;i<13;i++)Step(dt);normal=reelSpeed;
+            TrialFight(450,27);OnKeyDown(shift);Press();for(int i=0;i<13;i++)Step(dt);swift=reelSpeed;
+            Check(normal>.10&&swift>normal*1.48&&state==Play.Fight,"Shift winds faster during fight");
+            Release();Step(dt);Check(reelSpeed==0,"Shift cannot pull line without reeling");
+            OnKeyUp(shift);
+            log.AppendLine("Shift reel / summer +65%, ice +65%, fight "+normal.ToString("F2")+" -> "+swift.ToString("F2")
+                +" m/s / sale and release resume same hole, depth, sonar and fresh bite timer; R exits OK");
+        }finally{
+            foreach(string extra in extras)File.Delete(savePath+extra);
+        }
+    }
+}

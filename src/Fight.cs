@@ -117,7 +117,7 @@ partial class Game {
         rodJolt+=(jerk-rodJolt)*(1-Math.Exp(-dt*(jerk>rodJolt?13:4.7)));
         double leverage=(.31+Math.Min(rigLimit,resistance)*.6)*(stroke+.15*hand+strikeImpulse);
         leverage+=Math.Min(rigLimit,resistance)*.25*rodJolt*(.63+.48*burst);
-        double winding=held?.14+Math.Min(rigLimit,resistance)*.27:0;
+        double winding=held?(.14+Math.Min(rigLimit,resistance)*.27)*(1+.18*(ReelPace-1)):0;
         double demand=Math.Max(0,pull+leverage+winding);
         double brake=DragLimit(Reel);
         double force=Math.Min(brake,demand);
@@ -140,7 +140,7 @@ partial class Game {
         // Yield on a fast run; this is not the same as leaving slack.
         double rest=grip<.25&&stamina>.30?.010*(1-grip*4):0;
         stamina=Clamp(stamina+dt*(rest-.96*fatigue/endurance),0,1);
-        reelSpeed=recovery*(Winter?2.45:5.8)*(1+ReelBoost)*(1-.55*stamina)/(1+.25*loadRatio);
+        reelSpeed=recovery*(Winter?2.45:5.8)*(1+ReelBoost)*ReelPace*(1-.55*stamina)/(1+.25*loadRatio);
         double pump=Math.Max(0,stroke)*grip*(Winter?.9:2.4);
         distance=Math.Max(Math.Max(0,stamina-.27)*(Winter?1.7:4.7),distance+(spoolSpeed-reelSpeed-pump)*dt);
         if(distance>startDistance+reserve){Miss("Рыба вытянула всю леску со шпули.");return;}

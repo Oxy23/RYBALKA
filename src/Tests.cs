@@ -145,6 +145,7 @@ partial class Game{
             BalanceTests(report);
             using(var ice=new Game(true))ice.BalanceEchoTests(report);
             using(var echo=new Game(true))echo.BottomEchoTests(report);
+            using(var reel=new Game(true))reel.ReelContinueTests(report);
             CombatTests(report);
             using(var fight=new Game(true))fight.FightDifficultyTests(report);
             using(var economy=new Game(true))economy.EconomyTests(report);

@@ -27,7 +27,7 @@ partial class Game {
     void UpdateEcho(double dt){
         dropAge+=dt;
         if(held){
-            depth-=dt*(.81*(1+ReelBoost));
+            depth-=dt*(.81*(1+ReelBoost))*ReelPace;
             if(depth<=.04){ResetRod();Tell("Леска смотана. Выберите лунку.");return;}
         }
         if(MetalIce){MoveMetal(dt);return;}
@@ -36,7 +36,7 @@ partial class Game {
         if(liftSpeed>0){
             lureDepth=Math.Max(.08,lureDepth-liftSpeed*dt);
             liftSpeed=Math.Max(0,liftSpeed-dt*6);
-        }else if(lureDepth>wanted)lureDepth=Math.Max(wanted,lureDepth-dt*1.1);
+        }else if(lureDepth>wanted)lureDepth=Math.Max(wanted,lureDepth-dt*1.1*ReelPace);
         else lureDepth=Math.Min(wanted,lureDepth+dt*(dropAge<baseDepth/2+.24?2.45:fall));
         echoAge+=dt;
         if(echoStage==0){

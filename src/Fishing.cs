@@ -37,6 +37,8 @@ partial class Game {
     string WeatherName {get{return weather==0?"Ясно":weather==1?"Облачно":Winter?"Снег":"Дождь";}}
     int Temperature{get{return new[]{10,23,9,-11}[season]+(int)(5*Math.Cos((hour-14)*Math.PI/12))-weather*2;}}
     double Goal {get{return .32+Clamp(Distance(640,705,ax,ay)/685,0,1)*.52;}}
+    bool ShiftHeld {get{return keys.Contains(Keys.ShiftKey)||keys.Contains(Keys.LShiftKey)||keys.Contains(Keys.RShiftKey);}}
+    double ReelPace {get{return held&&ShiftHeld?1.65:1;}}
     bool CanDepth{get{return method==0||method==5||method==6||method==7||method==11;}}
     void StartTrip(){
         menu=false;overlay=0;paused=false;note="";notice=0;feedCount=5;feedLife=0;
@@ -255,7 +257,20 @@ partial class Game {
         bool ok=new[]{true,Predator(species),release,grams>1000,method==1||lureDepth>=LakeDepth(px,py)-.45,ActiveLure}[n];
         if(ok&&++progress>=need[n]){int pay=QuestPay;progress=0;quest++;coins+=pay;Tell("Задание выполнено!  +"+pay+" монет");Sound(3);}
         if(AnglerLevel>previousLevel)Tell("Получен уровень "+AnglerLevel+"   •   Проверьте новые снасти и водоёмы");
-        if(IceJig)depth=12;state=Play.Ready;elapsed=0;Save();
+        held=false;
+        if(IceJig&&Near(px,py)!=null){
+            // A new drop into the same hole, not a return to the overhead map.
+            int history=logCount;
+            double timing=echoTick, previousDepth=depth;
+            BeginWait();
+            depth=Clamp(previousDepth,.045,baseDepth-.02);
+            logCount=history;echoTick=timing;
+            if(notice<=0)Tell(release?"Рыба отпущена. Снасть снова опускается.":"Рыба продана. Снасть снова опускается.");
+        }else{
+            if(IceJig)depth=12;
+            state=Play.Ready;elapsed=0;
+        }
+        Save();
     }
     void Step(double dt){
         if(paused||overlay!=0)return;
@@ -271,7 +286,7 @@ partial class Game {
             int dy=(keys.Contains(Keys.S)?1:0)-(keys.Contains(Keys.W)?1:0);
             if(dx!=0||dy!=0){
                 state=Play.Ready;
-                double speed=dt*(keys.Contains(Keys.ShiftKey)?340:178)/Math.Sqrt(dx*dx+dy*dy);
+                double speed=dt*(ShiftHeld?340:178)/Math.Sqrt(dx*dx+dy*dy);
                 ax=feetX=Clamp(feetX+dx*speed,111,1168);ay=feetY=Clamp(feetY+dy*speed,368,570);
             }
         }
@@ -307,16 +322,16 @@ partial class Game {
         if(IceJig){UpdateEcho(dt);return;}
         double effort=1,b=LakeDepth(px,py);
         if(held){
-            lineLeft-=dt*(method==2||method==3?.085:.16)*(1+ReelBoost);
+            lineLeft-=dt*(method==2||method==3?.085:.16)*(1+ReelBoost)*ReelPace;
             if(method!=2&&method!=3){
-                double k=Math.Min(1,dt*.16/Math.Max(.01,lineLeft));
+                double k=Math.Min(1,dt*.16*ReelPace/Math.Max(.01,lineLeft));
                 px+=(640-px)*k;py+=(572-py)*k;
             }
         }
         if(method==2||method==3){
             if(method==2){
                 castX=Clamp(castX+dt*sidePull*23,116,1164);
-                lureDepth=Clamp(lureDepth+dt*((held?-.49:1.12*BaitSinkModifier(bait))-Clamp(raiseSpeed*.002,-1.2,1.2)),.35,b);
+                lureDepth=Clamp(lureDepth+dt*((held?-.49*ReelPace:1.12*BaitSinkModifier(bait))-Clamp(raiseSpeed*.002,-1.2,1.2)),.35,b);
                 effort=held?(actionAge<1.6?1.08:.62):actionAge<2.6?1.44:0;
             }
             px=640+(castX-640)*lineLeft;py=556+(castY-556)*lineLeft;
@@ -327,7 +342,7 @@ partial class Game {
             effort=actionAge<2.9?actionScore:.035;
         }
         if(method==4){
-            slack=Math.Max(0,slack+dt*(held?-.95:.18+Math.Abs(wind)*.022));lineLeft-=dt*.049;
+            slack=Math.Max(0,slack+dt*(held?-.95*ReelPace:.18+Math.Abs(wind)*.022));lineLeft-=dt*.049;
             px=Clamp(px+dt*(wind*4+8+CurrentSpeed),116,1164);
             effort=slack<.72&&actionAge<3?1.4:.14;
             if(slack>1){Miss("Слишком много слабины. Подтягивайте шнур чаще.");return;}
