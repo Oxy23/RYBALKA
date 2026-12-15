@@ -161,7 +161,7 @@ partial class Game {
     }
     void BagOverviewSidebar(BagEntry[][] all,BagEntry[][] filtered){
         const int x=82,w=138;
-        int total=all.Sum(g=>g.Length),matches=filtered.Sum(g=>g.Length);
+        int total=all.Sum(groupEntries=>groupEntries.Length),matches=filtered.Sum(groupEntries=>groupEntries.Length);
         BagRefRail(130,0,false,()=>PanelMode(3));
         BagRefRail(169,1,true,()=>{bagCategory=-1;bagScroll=0;bagSearchFocus=false;});
         BagRefRail(208,2,false,()=>PanelMode(6));
@@ -193,7 +193,7 @@ partial class Game {
         for(int j=-1;j<bagSidebar.Length;j++){
             int categoryFilter=j<0?-1:bagSidebar[j],y=304+(j+1)*20;
             string name=j<0?"Все":categoryFilter==4?"Приманки":bagGroupNames[categoryFilter];
-            int count=j<0?matches:categoryFilter==4?filtered[4].Length+filtered.Skip(7).Sum(g=>g.Length):filtered[categoryFilter].Length;
+            int count=j<0?matches:categoryFilter==4?filtered[4].Length+filtered.Skip(7).Sum(groupEntries=>groupEntries.Length):filtered[categoryFilter].Length;
             bool on=categoryFilter==bagCategory,hover=Over(x,y-9,w,19);
             if(on)BagRefArrow(x+3,y,BagRefActive);
             Txt(name,x+17,y,12,on||hover?BagRefLight:BagRefLabel,false,0,w-33);

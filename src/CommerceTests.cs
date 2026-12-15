@@ -73,7 +73,7 @@ partial class Game {
         }
     }
     void SpoolAndRangeTests(StringBuilder log){
-        int count=Enumerable.Range(0,category.Length).Sum(ShopLimit);
+        int count=Enumerable.Range(0,category.Length).Sum(i=>ShopLimit(i));
         Check(count>=210&&ShopLimit(LineSlot)>=28,"expanded catalog size");
         var rodNames=Enumerable.Range(0,6).SelectMany(f=>Enumerable.Range(0,ShopLimit(f)).Select(i=>ItemName(f,i))).ToArray();
         Check(rodNames.Length>=96&&rodNames.Distinct().Count()==rodNames.Length,"unique rod names");
