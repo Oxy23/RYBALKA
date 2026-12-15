@@ -26,7 +26,7 @@ partial class Game {
     }
 
     int[] BagVisibleIds(){
-        if(bagSlot==BagFood)return BagFoods(bagMethod).Select(FoodId).ToArray();
+        if(bagSlot==BagFood)return BagFoods(bagMethod).Select(FoodId).Where(OwnsBait).ToArray();
         return Enumerable.Range(0,ShopLimit(bagSlot)).Where(i=>Owns(bagSlot,i)).ToArray();
     }
     void BagInspectContext(int[] ids){
@@ -197,6 +197,7 @@ partial class Game {
         if(slot<6){RodPortrait(slot,id,x,y,w,h);return;}
         if(slot==LineSlot){LinePortrait(id,x,y,w,h);return;}
         if(slot==BagFood){BaitPortrait(id,x,y,w,h);return;}
+        if(slot==9||slot==10){IceTacklePortrait(slot,id,x,y,w,h);return;}
         GraphicsState saved=g.Save();
         try{
             g.SetClip(new Rectangle(x,y,w,h),CombineMode.Intersect);
@@ -222,20 +223,6 @@ partial class Game {
                     g.DrawBezier(pen,-16,-18,-10,4,-20,42,15,22);
                 Line(15,22,23,8,0xcfdbda,2.6f);Line(22,9,16,12,0xcfdbda,2.2f);
                 Line(-17,5,-11,12,tone,1);
-            }else if(slot==9||slot==10){
-                g.RotateTransform(-14f+id%4*6);
-                if(slot==9){
-                    Oval(0,0,68,16,shade,255,true);Oval(-1,-3,64,10,tone,255,true);
-                    Line(-29,-4,-42,-11,0xdfd5ad,3);Line(-42,-11,-38,3,0xdfd5ad,2);
-                    Line(34,0,42,5,0xc9dce1,2.3f);Line(42,5,46,-1,0xc9dce1,1.6f);
-                    Oval(22,-3,6,6,Light,255,true);Oval(23,-3,2.7,2.7,Ink,255,true);
-                    Line(0,8,1,18,Ice,1.8f);Line(1,18,-6,12,Ice,1.8f);
-                    Line(1,18,8,12,Ice,1.8f);
-                }else {
-                    Oval(3,0,59,15,shade,255,true);Oval(5,-3,54,9,tone,255,true);
-                    Oval(-31,0,10,8,Ice,255,false,1.4f);
-                    Line(32,0,40,1,Ice,2);Line(40,1,43,8,Ice,2);Line(43,8,36,12,Ice,2);
-                }
             }else if(slot==11){
                 g.RotateTransform(34f);
                 Line(-3,-34,-3,31,0xb6d5de,3);

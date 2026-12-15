@@ -2,9 +2,9 @@ using System;
 using System.Text;
 
 partial class Game {
-    // IDs 0–11 and their option symbols are permanent: fish diets and
-    // earlier saved rigs already use them. New entries append only.
-    const int BaitLegacyCount=12;
+    // IDs 0–77 and their option symbols are permanent; saved rigs and
+    // legacy fish diet IDs must retain their original meaning.
+    const int BaitLegacyCount=12,BaitSavedSymbolCount=78,BaitExtendedSymbolStart=0xe000,BaitExtendedSymbolEnd=0xf8ff;
     const string BaitAlphabet="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+,-./@^_~";
     const int BaitFloat=1<<0,BaitFeeder=1<<1,BaitSpin=1<<2,BaitJig=1<<3,BaitFly=1<<4,
         BaitLiveRig=1<<5,BaitMorm=1<<6,BaitTipUp=1<<8,BaitMarineBottom=1<<10;
@@ -19,7 +19,7 @@ partial class Game {
         }
     }
 
-    static readonly BaitSpec[] baitCatalog={
+    static readonly BaitSpec[] savedBaitCatalog={
         new BaitSpec("Червь","Черви",0,.45,false),
         new BaitSpec("Кукуруза","Растительные",1,.32,false),
         new BaitSpec("Опарыш","Личинки",2,.08,false),
@@ -108,16 +108,26 @@ partial class Game {
         new BaitSpec("Личинка короеда","Личинки",2,.15,false,BaitBank)
     };
 
+    static readonly BaitSpec[] baitCatalog=BuildFullBaitCatalog(savedBaitCatalog);
     static readonly string[] foods=Array.ConvertAll(baitCatalog,b=>b.Name);
     static readonly string[] legacyLandBaits={"0123","0123","76","6","4","5","92","8","5","B","A5","7"};
     static readonly string[] legacySeaBaits={"A","A5","76","A5","A5","A5","A5","A5","A5","B","A5","A5"};
     static readonly string[] landBaits=BuildBaitOptions(false),seaBaits=BuildBaitOptions(true);
 
     static bool ValidBait(int id){return id>=0&&id<baitCatalog.Length;}
-    static char BaitSymbol(int id){return ValidBait(id)?BaitAlphabet[id]:'\0';}
+    // The existing alphabet remains untouched. Private Use Area code
+    // points are internal selectors only; profile files still store IDs.
+    static char BaitSymbol(int id){
+        if(!ValidBait(id))return '\0';
+        return id<BaitSavedSymbolCount?BaitAlphabet[id]:(char)(BaitExtendedSymbolStart+id-BaitSavedSymbolCount);
+    }
     static int BaitId(char symbol){
-        int id=BaitAlphabet.IndexOf(symbol);
-        return ValidBait(id)?id:-1;
+        if(symbol>=BaitExtendedSymbolStart&&symbol<=BaitExtendedSymbolEnd){
+            int id=BaitSavedSymbolCount+symbol-BaitExtendedSymbolStart;
+            return ValidBait(id)?id:-1;
+        }
+        int legacy=BaitAlphabet.IndexOf(symbol);
+        return legacy>=0&&legacy<BaitSavedSymbolCount?legacy:-1;
     }
     static int BaitBase(int id){return ValidBait(id)?baitCatalog[id].Base:-1;}
     static double BaitWeight(int id){return ValidBait(id)?baitCatalog[id].Grams:0;}
@@ -127,7 +137,8 @@ partial class Game {
         return method>=0&&method<legacyLandBaits.Length?(sea?legacySeaBaits:legacyLandBaits)[method]:"";
     }
     static string[] BuildBaitOptions(bool sea){
-        if(baitCatalog.Length>BaitAlphabet.Length)throw new InvalidOperationException("Bait catalog outgrew its symbol alphabet.");
+        if(baitCatalog.Length>BaitSavedSymbolCount+BaitExtendedSymbolEnd-BaitExtendedSymbolStart+1)
+            throw new InvalidOperationException("Bait catalog outgrew its single-character symbol range.");
         var result=new string[legacyLandBaits.Length];
         for(int m=0;m<result.Length;m++){
             var ids=new StringBuilder(BaitLegacyOptions(m,sea));

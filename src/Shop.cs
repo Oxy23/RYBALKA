@@ -41,12 +41,14 @@ partial class Game{
     static int ShopLevel(int id){return id%100;}
     void ShopSelect(int slot){
         if(!ShopValid(slot,0))return;
+        ShopExitBaits();
         tab=slot;item=slot==12?0:equipped[slot];
         shopScope=0;shopSection=ShopDefaultSection(slot);shopMaterial=0;shopBrand=-1;shopFilter=0;
         shopNote=shopQuery="";shopOffset=0;
         shopCartOpen=false;shopDropdown=-1;shopTyping=false;shopInspect=slot==12;
     }
     void ShopChooseScope(int scope){
+        ShopExitBaits();
         shopScope=scope;shopDropdown=-1;shopBrand=-1;shopMaterial=0;shopFilter=0;
         shopOffset=0;shopInspect=false;shopCartOpen=false;shopNote="";
     }
@@ -159,6 +161,8 @@ partial class Game{
         if(shopCartOpen){
             int pages=(shopCart.Count+ShopPageSize-1)/ShopPageSize;
             shopCartPage=Math.Max(0,Math.Min(pages-1,shopCartPage-Math.Sign(delta)));
+        }else if(shopBaitOpen){
+            if(shopBaitItem<0)shopOffset=Clamp(shopOffset-delta*.68,0,ShopMaxOffset(ShopBaitProducts().Length));
         }else if(!shopInspect){
             shopOffset=Clamp(shopOffset-delta*.68,0,ShopMaxOffset(ShopVisibleProducts().Length));
         }
@@ -168,6 +172,7 @@ partial class Game{
             if(shopTyping)shopTyping=false;
             else if(shopDropdown>=0)shopDropdown=-1;
             else if(shopCartOpen){shopCartOpen=false;shopNote="";}
+            else if(shopBaitOpen&&shopBaitItem>=0){shopBaitItem=-1;shopNote="";}
             else if(shopInspect){shopInspect=false;shopNote="";}
             else return false;
             Invalidate();return true;
@@ -197,6 +202,7 @@ partial class Game{
         ReferenceShell(shopCartOpen?"Корзина":"Рыболовный магазин",true);
         ShopTopNavigation();
         if(shopCartOpen){ShopCartView();return;}
+        if(shopBaitOpen){ShopBaitSection();return;}
         if(shopInspect){ShopCard();return;}
         ShopSideRail();
         ShopCatalog();
@@ -205,11 +211,14 @@ partial class Game{
     void ShopTopNavigation(){
         for(int j=0;j<shopDepartments.Length;j++){
             int key=shopDeptKeys[j],x=shopDeptPositions[j],w=shopDeptSizes[j];
-            bool current=!shopCartOpen&&!shopInspect&&(key==-1?shopScope==1:key==-2?shopScope==2:shopScope==0&&shopSection==key);
+            bool current=!shopCartOpen&&(shopBaitOpen?key==4:!shopInspect&&
+                (key==-1?shopScope==1:key==-2?shopScope==2:shopScope==0&&shopSection==key));
             bool open=shopDropdown==key&&key>=0,over=Over(x-w/2,52,w,30);
             Txt(shopDepartments[j],x,66,11,current||open||over?0xf9f8f6:0x0d0e0c,true,0,w);
             Hit(x-w/2,52,w,30,()=>{
                 shopTyping=false;shopInspect=false;shopCartOpen=false;
+                if(key==4){ShopOpenBaits();return;}
+                ShopExitBaits();
                 if(key<0){ShopChooseScope(key==-1?1:2);return;}
                 shopDropdown=shopDropdown==key?-1:key;
             });
@@ -254,7 +263,7 @@ partial class Game{
         Txt(text,x+14,y,11,active||over?StoreText:StoreMuted,false,0,119);
         Hit(x-5,y-8,141,16,action);
     }
-    void ShopSideRail(){
+    void ShopSearchField(){
         const int x=83;
         Box(x,117,138,22,shopTyping?0xc3ca8d:0x858077);
         Box(x+1,118,136,20,0x292a22);
@@ -266,6 +275,10 @@ partial class Game{
             Txt("×",x+128,127,13,StoreMuted,true);
             Hit(x+118,117,20,22,()=>{shopQuery="";shopOffset=0;shopTyping=false;});
         }
+    }
+    void ShopSideRail(){
+        const int x=83;
+        ShopSearchField();
         Txt("Производители",x,165,15,StoreText,false,0,138);
         Box(x,185,138,1,StoreRule);
         Box(237,116,3,592,0x4c4941);

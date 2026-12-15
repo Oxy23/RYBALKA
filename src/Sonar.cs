@@ -32,7 +32,7 @@ partial class Game {
         }
         if(MetalIce){MoveMetal(dt);return;}
         double wanted=Clamp(depth-handLift,.05,baseDepth-.03);
-        double fall=.43;
+        double fall=BaitClass(bait)=="Мормышки"?Clamp(.24+BaitWeight(bait)*.22,.28,.74):.43;
         if(liftSpeed>0){
             lureDepth=Math.Max(.08,lureDepth-liftSpeed*dt);
             liftSpeed=Math.Max(0,liftSpeed-dt*6);

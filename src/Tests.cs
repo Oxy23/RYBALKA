@@ -145,6 +145,7 @@ partial class Game{
             BalanceTests(report);
             using(var ice=new Game(true))ice.BalanceEchoTests(report);
             using(var zanderTest=new Game(true))zanderTest.ZanderOnIceTests(report);
+            using(var vibMotion=new Game(true))vibMotion.VibMotionTests(report);
             using(var echo=new Game(true))echo.BottomEchoTests(report);
             using(var reel=new Game(true))reel.ReelContinueTests(report);
             CombatTests(report);
@@ -152,6 +153,8 @@ partial class Game{
             using(var economy=new Game(true))economy.EconomyTests(report);
             using(var pacing=new Game(true))pacing.BitePacingTests(report);
             using(var lure=new Game(true))lure.LureSetTests(report);
+            using(var portraits=new Game(true))portraits.BaitPortraitTests(report);
+            using(var newShop=new Game(true))newShop.BaitShopRegressionTests(report);
             using(var diet=new Game(true))diet.BaitPreferenceTests(report);
             using(var rhythm=new Game(true))rhythm.FishRhythmTests(report);
             using(var progression=new Game(true))progression.ProgressionTests(report);

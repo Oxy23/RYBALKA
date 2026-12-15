@@ -26,7 +26,7 @@ partial class Game {
         int r=rodSlot[m];
         if(!BagWinter(m))return new[]{r,7,6,8,BagFood};
         int end=m==7?9:m==11?10:BagFood;
-        return m==8?new[]{r,7,6,8,end,11}:new[]{r,7,6,8,end,11,12};
+        return m==8?new[]{r,7,6,8,end,11}:m==7||m==11?new[]{r,7,6,8,end,BagFood,11,12}:new[]{r,7,6,8,end,11,12};
     }
     string BagLabel(int slot){
         switch(slot){
@@ -37,13 +37,13 @@ partial class Game {
             case 10:return "Зимняя блесна";
             case 11:return "Ледобур";
             case 12:return "Эхолот";
-            case BagFood:return bagMethod==2||bagMethod==3||bagMethod==4||bagMethod==9?"Приманка":"Наживка";
+            case BagFood:return bagMethod==2||bagMethod==3||bagMethod==4||bagMethod==7||bagMethod==9||bagMethod==11?"Приманка":"Наживка";
             default:return "Удилище";
         }
     }
     string BagName(int slot,int id){return slot==BagFood?foods[id]:ItemName(slot,id);}
     bool BagValid(int m,int slot,int id){
-        if(slot==BagFood)return id>=0&&id<foods.Length&&BagFoods(m).IndexOf(BaitSymbol(id))>=0;
+        if(slot==BagFood)return OwnsBait(id)&&BagFoods(m).IndexOf(BaitSymbol(id))>=0;
         if(slot==12)return id==0&&Owns(12,0);
         return slot>=0&&slot<GearKinds&&id>=0&&id<ShopLimit(slot)&&Owns(slot,id);
     }

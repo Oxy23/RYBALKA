@@ -74,11 +74,30 @@ partial class Game {
         double factor=1;
         bool trout="ino".IndexOf(group[i])>=0,river=Sea||CurrentSpeed>=4;
         bool bottomFish="djgmquvw".IndexOf(group[i])>=0,smallCoarse="acq".IndexOf(group[i])>=0;
-        if(winterMetal)return Clamp(size,.36,2.4);
+        if(winterMetal){
+            double winterFit=BaitClass(food)=="Вибы"?(i==6||i==96?1.16:i==4?.91:1)*(above<1.15?1.09:.89):1;
+            return Clamp(size*winterFit,.36,2.4);
+        }
         switch(BaitClass(food)){
             case "Насекомые":
                 factor=trout||group[i]=='l'?1.43:bottomFish?.74:1;
                 factor*=level<.55?1.31:level>1.8?.64:1;
+                break;
+            case "Попперы":
+                factor=above>.55&&level<.55?(group[i]=='p'||group[i]=='f'?1.25:1):.55;
+                if(bottomFish)factor*=.73;
+                break;
+            case "Спиннербейты":
+                factor=(group[i]=='f'||i==4||i==15?1.29:.92)*(above>.32?1.10:.82);
+                break;
+            case "Вибы":
+                factor=(i==6||i==96||group[i]=='w'?1.25:1)*(.73+.34*Math.Exp(-.62*above*above));
+                break;
+            case "Пилькеры":
+                factor=(Sea&&above<1.3?1.20:.91)*(group[i]=='w'?1.12:1);
+                break;
+            case "Мормышки":
+                factor=(i==4||i==25||smallCoarse?1.14:.89)*(Winter?1.05:.75);
                 break;
             case "Вертушки":
                 factor=(trout||i==4||i==99?1.29:1)*(river?1.17:.96);

@@ -88,7 +88,7 @@ partial class Game {
         Btn(35,152,37,39,"",()=>CycleGear(-1),false,16,"\uE76B");
         Btn(234,152,37,39,"",()=>CycleGear(1),false,16,"\uE76C");
         Txt(gear[method],153,169,19,Light,true,1,158);
-        Btn(35,203,236,40,(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":BaitLabelWithWeight(bait)),()=>{if(MetalIce)OpenBagFor(Balance?9:10);else OpenBagFor(BagFood);},false,17,"\uE8AB");
+        Btn(35,203,236,40,(MetalIce?WinterLureTitle():BaitLabelWithWeight(bait)),()=>OpenBagFor(BagFood),false,17,"\uE8AB");
         if(CanDepth){
             Btn(35,255,37,39,"−",()=>ChangeDepth(Winter&&FishingNow?1:-1));Btn(234,255,37,39,"+",()=>ChangeDepth(Winter&&FishingNow?-1:1));
             Txt(Winter&&depth>=11.9?"Авто • дно":"Спуск  "+depth.ToString("0.##")+" м",153,274,17,Light,true);
@@ -196,7 +196,7 @@ partial class Game {
             case Play.Drill:a="Бурение   "+(int)(100*drilled)+"%";b=heat>.76?"Отпустите ЛКМ, дайте буру остыть":"Держите ЛКМ, следите за нагревом";meter=heat;color=heat>.76?Red:Aqua;break;
             case Play.Bite:
             case Play.Wait:
-                if(IceJig){a=gear[method]+"   •   "+(MetalIce?ItemName(Balance?9:10,LureGrade)+"   "+LureMass+" г":foods[bait]);b="Дно   "+N(baseDepth)+" м    •    "+BottomName(HabitatAt(px,py,baseDepth))+"    •    Спуск   "+N(depth)+" м    •    Shift + ЛКМ";break;}
+                if(IceJig){a=(VibIce?"Виб / раттлин":gear[method])+"   •   "+(MetalIce?WinterLureTitle():BaitLabelWithWeight(bait));b="Дно   "+N(baseDepth)+" м    •    "+BottomName(HabitatAt(px,py,baseDepth))+"    •    Спуск   "+N(depth)+" м    •    Shift + ЛКМ";break;}
                 a=gear[method]+"   •   "+BaitLabelWithWeight(bait);b="Дно   "+N(LakeDepth(px,py))+" м    •    "+BottomName(HabitatAt(px,py,LakeDepth(px,py)))+"    •    "+(method==4?"Слабина "+(int)(slack*100)+"%":"Остаток лески "+(int)(lineLeft*100)+"%");break;
 
         }

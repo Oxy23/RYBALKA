@@ -87,9 +87,11 @@ partial class Game : Form {
             WriteKits();
             WriteAnglerStats();
             WriteWaterAccess();
+            WriteBaitStock();
         }catch(Exception ex){if(test)throw new IOException("save failed",ex);Tell("Не удалось записать прогресс");}
     }
     void LoadProfile(){
+        ReadBaitStock();
         if(!File.Exists(savePath))return;
         try{
             string[] raw=File.ReadAllText(savePath).Split((char[])null,StringSplitOptions.RemoveEmptyEntries);

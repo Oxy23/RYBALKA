@@ -1,0 +1,26 @@
+name: Windows game verification
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'src/**'
+      - 'art/**'
+      - 'build.ps1'
+      - '.github/workflows/windows-check.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile with Windows .NET Framework and run game checks
+        shell: powershell
+        run: |
+          .\build.ps1 -test
+          if (-not (Get-Content .\tests\report.txt -Encoding UTF8 | Select-String '^PASS$')) {
+            throw 'Game test report did not end in PASS.'
+          }

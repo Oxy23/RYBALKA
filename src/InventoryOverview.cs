@@ -13,19 +13,23 @@ partial class Game {
     const int BagRefInk=0x262724,BagRefCard=0x464642,BagRefLight=0xf5f4ee;
     const int BagRefLabel=0xd4d3cb,BagRefLine=0xc6c6bf,BagRefActive=0xc0cf43;
     const int BagRefCardW=107,BagRefCardH=207,BagRefPitchX=123,BagRefPitchY=223;
-    static readonly int[] bagOrder={0,1,3,2,7,8,9,10,4,11,12,6,5};
-    static readonly int[] bagSidebar={0,1,3,2,4,6,5};
-    static readonly string[] bagGroupNames={"Удилища","Катушки","Леска","Крючки","Балансиры","Инструменты","Наживка","Вертушки","Колебалки","Воблеры","Силикон","Зимние блёсны","Другие приманки"};
-    static readonly int[][] bagGroupSlots={new[]{0,1,2,3,4,5},new[]{7},new[]{6},new[]{8},new[]{9},new[]{11,12},new[]{BagFood},new[]{BagFood},new[]{BagFood},new[]{BagFood},new[]{BagFood},new[]{10},new[]{BagFood}};
+    static readonly int[] bagOrder={0,1,3,2,7,8,9,10,13,4,11,14,15,16,17,18,12,6,5};
+    static readonly int[] bagSidebar={0,1,3,2,4,13,6,5};
+    static readonly string[] bagGroupNames={"Удилища","Катушки","Леска","Крючки","Балансиры","Инструменты","Наживка","Вертушки","Колебалки","Воблеры","Силикон","Зимние блёсны","Другие приманки","Вибы","Мормышки","Мушки","Пилькеры","Попперы" ,"Спиннербейты"};
+    static readonly int[][] bagGroupSlots=BuildBagGroupSlots();
+    static int[][] BuildBagGroupSlots(){
+        var slots=new int[bagGroupNames.Length][];
+        for(int i=0;i<slots.Length;i++)slots[i]=new[]{BagFood};
+        slots[0]=new[]{0,1,2,3,4,5};slots[1]=new[]{7};slots[2]=new[]{6};slots[3]=new[]{8};
+        slots[4]=new[]{9,BagFood};slots[5]=new[]{11,12};slots[11]=new[]{10,BagFood};
+        return slots;
+    }
     static int BagFoodGroup(int id){
         if(!BaitIsArtificial(id))return 6;
-        switch(BaitClass(id)){
-            case "Вертушки":return 7;
-            case "Колебалки":return 8;
-            case "Воблеры":return 9;
-            case "Силикон":return 10;
-            default:return 12;
-        }
+        string family=BaitClass(id);
+        if(family=="Раттлины")return 13;
+        int n=Array.IndexOf(bagGroupNames,family);
+        return n==4||n>=7?n:12;
     }
     bool BagCategoryIncludes(int cat){return bagCategory<0||bagCategory==cat||bagCategory==4&&(cat==4||cat>=7);}
     readonly Dictionary<int,Bitmap> bagOverviewIcons=new Dictionary<int,Bitmap>();
@@ -83,6 +87,10 @@ partial class Game {
         bagInspect=id;bagPage=Math.Max(0,pos/BagPageSize);
         bagNote="";
     }
+    bool BaitPresentInWater(int id){
+        char symbol=BaitSymbol(id);for(int m=0;m<gear.Length;m++)if(BagFoods(m).IndexOf(symbol)>=0)return true;
+        return false;
+    }
     BagEntry[][] BagCollection(bool filter){
         string query=bagSearch.Trim().ToLowerInvariant().Replace('ё','е');
         bool search=filter&&query.Length>0;
@@ -93,7 +101,7 @@ partial class Game {
                 int limit=s==BagFood?foods.Length:ShopLimit(s);
                 for(int id=0;id<limit;id++){
                     if(s==BagFood&&BagFoodGroup(id)!=i)continue;
-                    bool have=s==BagFood?Enumerable.Range(0,gear.Length).Any(m=>BagEntryFits(m,s,id)):Owns(s,id);
+                    bool have=s==BagFood?OwnsBait(id)&&BaitPresentInWater(id):Owns(s,id);
                     if(!have)continue;
                     if(search){
                         string label=BagName(s,id)+(s==BagFood?" "+BaitClass(id):(" "+category[s]))+" "+bagGroupNames[i];

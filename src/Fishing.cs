@@ -61,7 +61,11 @@ partial class Game {
     void CycleFood(){
         if(state!=Play.Ready||menu)return;
         string s=FoodOptions;
-        if(s.Length>0)bait=FoodId(s[(s.IndexOf(BaitSymbol(bait))+1)%s.Length]);
+        int current=s.IndexOf(BaitSymbol(bait));
+        for(int next=1;next<=s.Length;next++){
+            int candidate=FoodId(s[(current+next)%s.Length]);
+            if(OwnsBait(candidate)){bait=candidate;return;}
+        }
     }
     void ChangeDepth(int dir){if(!menu&&overlay==0&&!paused&&CanDepth&&(state==Play.Ready||FishingNow)){
             if(Winter&&FishingNow){depth=Clamp(depth-dir*.2,.2, LakeDepth(px,py)-.05);if(!MetalIce&&dir>0)slowMove+=.2;}
@@ -328,7 +332,8 @@ partial class Game {
         if(method==2||method==3){
             if(method==2){
                 castX=Clamp(castX+dt*sidePull*23,116,1164);
-                lureDepth=Clamp(lureDepth+dt*((held?-.49*ReelPace:1.12*BaitSinkModifier(bait))-Clamp(raiseSpeed*.002,-1.2,1.2)),.35,b);
+                lureDepth=SurfacePlug?Clamp(lureDepth+(.095-lureDepth)*Math.Min(1,dt*4.6),.07,.23):
+                    Clamp(lureDepth+dt*((held?-.49*ReelPace:1.12*BaitSinkModifier(bait))-Clamp(raiseSpeed*.002,-1.2,1.2)),.35,b);
                 effort=held?(actionAge<1.6?1.08:.62):actionAge<2.6?1.44:0;
             }
             px=640+(castX-640)*lineLeft;py=556+(castY-556)*lineLeft;
