@@ -82,7 +82,7 @@ partial class Game {
             string[] lines=File.ReadAllLines(path);
             if(lines.Length!=CountFish+1||lines[0]!=AnglerFormat)return;
             for(int i=0;i<CountFish;i++){
-                string[] cells=lines[i+1].Split(' ');
+                string[] cells=lines[i+1].Split(new[]{' '});
                 if(cells.Length!=5)continue;
                 int tracked,gold,blue,peak,weight;
                 if(!int.TryParse(cells[0],out tracked)||!int.TryParse(cells[1],out gold)||!int.TryParse(cells[2],out blue)||

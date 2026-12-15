@@ -23,7 +23,7 @@ partial class Game{
         return new[]{lift,horizontal,peak,dim,logLift,interest};
     }
     void BalanceTests(StringBuilder log){
-        var legacy=File.ReadAllText(savePath).Trim().Split(' ').Take(332).ToArray();
+        var legacy=File.ReadAllText(savePath).Trim().Split(new[]{' '}).Take(332).ToArray();
         legacy[7]="1";legacy[8]="2";legacy[9]="3";legacy[10]="1";
         File.WriteAllText(savePath,string.Join(" ",legacy));LoadProfile();
         Check(equipped[6]==3&&equipped[7]==6&&equipped[11]==9&&equipped[8]==3&&upgrades[4]==1,"legacy profile");

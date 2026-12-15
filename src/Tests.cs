@@ -34,7 +34,7 @@ partial class Game{
             int setups=0;
             for(int p=0;p<10;p++)for(int s=0;s<4;s++){
                 season=s;SelectWater(p);StartTrip();
-                Check(Options.Contains((char)('0'+method)),"default");
+                Check(Options.IndexOf((char)('0'+method))>=0,"default");
                 if(s==1&&p==0){Shot("summer");bathymetry=true;ax=816;ay=423;Shot("map-depth");bathymetry=false;}
                 if(s==3&&p==9)Shot("sea");
                 foreach(char ch in Options){

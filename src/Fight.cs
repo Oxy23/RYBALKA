@@ -11,7 +11,7 @@ partial class Game {
         try{
             string file=savePath+".reels";
             if(!File.Exists(file))return;
-            int[] saved=File.ReadAllText(file).Split(' ').Select(int.Parse).ToArray();
+            int[] saved=File.ReadAllText(file).Split(new[]{' '}).Select(int.Parse).ToArray();
             if(saved.Length>=10&&saved.Length<=dial.Length&&saved.All(n=>n>=0&&n<=30))saved.CopyTo(dial,0);
         }catch(Exception){Tell("Настройки катушек сброшены");}
     }

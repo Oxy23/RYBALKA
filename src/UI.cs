@@ -20,7 +20,7 @@ partial class Game {
             int x=640-35*11;
             foreach(char ch in word){
                 if(ch!=' '){
-                    var rows=letters[ch-'0'].Split('/');
+                    var rows=letters[ch-'0'].Split(new[]{'/'});
                     for(int j=0;j<7;j++)for(int k=0;k<5;k++)if(rows[j][k]=='1'){
                         int r=pass==0?6:pass==1?4:0;
                         Box(x+k*11-r,83+j*11+(pass==0?8:pass==2?5:0)-r,12+r*2,12+r*2,pass<2?Ink:pass==2?0xb87634:j<4?0xfff9d9:0xffe6a1);

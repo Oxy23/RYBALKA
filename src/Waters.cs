@@ -25,7 +25,7 @@ partial class Game {
         double[] depths={2,1.5,.7,4.6,2.7,2.6,5,3.4,2.8,5.8,1.6,1.4,5.6,2,3,1.5,2,1.5,3,1,5,6,8,2};
         using(var reader=new StreamReader(Resource("catalog.txt"))){
             for(int i=0;i<CountFish;i++){
-                string[] row=reader.ReadLine().Split('|');fish[i]=row[0];waters[i]=row[1];group[i]=row[2][0];
+                string[] row=reader.ReadLine().Split(new[]{'|'});fish[i]=row[0];waters[i]=row[1];group[i]=row[2][0];
                 int type=group[i]-'a';
                 high[i]=double.Parse(row[3],System.Globalization.CultureInfo.InvariantCulture);
                 trophyAt[i]=int.Parse(row[4]);blueAt[i]=int.Parse(row[5]);

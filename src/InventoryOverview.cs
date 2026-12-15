@@ -256,7 +256,7 @@ partial class Game {
         int split=BagNameSplit(name,BagRefCardW-9,11);
         if(split<name.Length){
             Txt(name.Substring(0,split),x+BagRefCardW/2,y+181,11,BagRefLight,true,1,BagRefCardW-8);
-            Txt(name.Substring(split).TrimStart(),x+BagRefCardW/2,y+194,11,BagRefLight,true,1,BagRefCardW-8);
+            Txt(name.Substring(split).TrimStart((char[])null),x+BagRefCardW/2,y+194,11,BagRefLight,true,1,BagRefCardW-8);
         }else Txt(name,x+BagRefCardW/2,y+185,11,BagRefLight,true,1,BagRefCardW-8);
         if(slot<6||slot==6||slot==7){
             int w=slot==6?(int)(BagRefCardW*Clamp(LineStock(id)/(double)Math.Max(1,LinePackMeters(id)),0,1)):BagRefCardW;

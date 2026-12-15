@@ -204,7 +204,7 @@ partial class Game {
             string[] rows=File.ReadAllLines(path);
             if(rows.Length!=2+savedKits.Length+quickKits.Length||rows[0]!="KITS1")return;
             for(int i=0;i<savedKits.Length+quickKits.Length;i++){
-                string[] cells=rows[2+i].Split(' ');
+                string[] cells=rows[2+i].Split(new[]{' '});
                 int m;
                 if(cells.Length!=BagWidth+1||!int.TryParse(cells[0],out m)||m<0||m>=gear.Length)continue;
                 int[] a=new int[BagWidth];bool valid=true;
