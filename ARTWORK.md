@@ -188,3 +188,11 @@ the original game renderer. Each record is loaded by the normal catalog ID.
 To regenerate the resources from the separate 160-GLB catalog, unpack the
 GLBs together with `manifest.json`, install Python dependencies NumPy and
 Pillow, and run `python tools/pack_fish.py --source path/to/glb-and-manifest`.
+
+### Sector-specific environments
+Each of the 50 sectors has a distinct shoreline view made with GPT Image,
+with separate frozen views for the 45 freshwater sectors. Spring and autumn
+use the seasonal grade on the matching sector composition. These raster
+backgrounds change the view, not the surveyed depths or casting limits.
+The 10 `sector-art-WW.dat` resources contain independent JPEGs with a small
+seek table; only viewed scenes are decoded, with a bounded eight-image cache.

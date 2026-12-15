@@ -2,12 +2,76 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO;
 
 partial class Game {
     readonly Bitmap[] panoramaAtlases=new Bitmap[5];
     readonly Bitmap[] hdPanoramas=new Bitmap[10];
     Bitmap icePanorama,crushedIce;
     readonly Bitmap[] frozenWaters=new Bitmap[9];
+    // Sector art remains compressed in the executable. Decode only what is seen,
+    // with an eight-image LRU so browsing the atlas never retains all 95 bitmaps.
+    const int SectorArtCacheLimit=8;
+    const int SectorArtIceOffset=50;
+    readonly Bitmap[] sectorArtCache=new Bitmap[SectorArtCacheLimit];
+    readonly int[] sectorArtKey=new int[SectorArtCacheLimit];
+    readonly long[] sectorArtStamp=new long[SectorArtCacheLimit];
+    readonly bool[] missingSectorArt=new bool[95];
+    long sectorArtVisit;
+
+    static string SectorArtAssetName(int water,int sector,bool ice){
+        return (ice?"sector-ice-":"sector-open-")+
+            water.ToString("00",System.Globalization.CultureInfo.InvariantCulture)+"-"+
+            sector.ToString("00",System.Globalization.CultureInfo.InvariantCulture)+".jpg";
+    }
+    static Bitmap BundledSectorArt(int water,int sector,bool ice){
+        string asset="sector-art-"+water.ToString("00",System.Globalization.CultureInfo.InvariantCulture)+".dat";
+        using(var stream=Resource(asset)){
+            if(stream==null||!stream.CanSeek||stream.Length<84)return null;
+            using(var reader=new BinaryReader(stream)){
+                // 4-byte SECT magic followed by ten little-endian pairs.
+                if(reader.ReadUInt32()!=0x54434553)return null;
+                stream.Position=4+(sector+(ice?5:0))*8;
+                int offset=reader.ReadInt32(),length=reader.ReadInt32();
+                if(offset<84||length<=0||length>16*1024*1024||offset+(long)length>stream.Length)return null;
+                stream.Position=offset;
+                byte[] jpeg=reader.ReadBytes(length);
+                if(jpeg.Length!=length)return null;
+                using(var slice=new MemoryStream(jpeg,false))
+                using(var bitmap=new Bitmap(slice))return new Bitmap(bitmap);
+            }
+        }
+    }
+    Bitmap SectorArt(int water,int sector,bool ice){
+        if(water<0||water>=10||ice&&water==9)return null;
+        sector=ValidSector(sector);
+        int key=water*WaterSectorCount+sector+(ice?SectorArtIceOffset:0);
+        if(missingSectorArt[key])return null;
+        int replace=0;
+        for(int i=0;i<sectorArtCache.Length;i++){
+            if(sectorArtCache[i]!=null&&sectorArtKey[i]==key){
+                sectorArtStamp[i]=++sectorArtVisit;
+                return sectorArtCache[i];
+            }
+            if(sectorArtStamp[i]<sectorArtStamp[replace])replace=i;
+        }
+        Bitmap loaded=BundledSectorArt(water,sector,ice)??SceneResource(SectorArtAssetName(water,sector,ice));
+        if(loaded==null){missingSectorArt[key]=true;return null;}
+        if(sectorArtCache[replace]!=null)sectorArtCache[replace].Dispose();
+        sectorArtCache[replace]=loaded;
+        sectorArtKey[replace]=key;
+        sectorArtStamp[replace]=++sectorArtVisit;
+        return loaded;
+    }
+    // Preserve proportions and the camera authored for this specific bank. Unlike
+    // legacy panorama fallbacks, a sector ID never changes the horizontal crop.
+    static Rectangle SectorArtCrop(Bitmap art,Rectangle dest){
+        double ratio=dest.Width/(double)Math.Max(1,dest.Height);
+        int w=art.Width,h=art.Height;
+        if(w/(double)h>ratio)w=Math.Max(1,(int)Math.Round(h*ratio));
+        else h=Math.Max(1,(int)Math.Round(w/ratio));
+        return new Rectangle((art.Width-w)/2,(art.Height-h)/2,w,h);
+    }
     static readonly double[] viewingPositions={.08,.29,.51,.73,.96};
     static readonly ColorMatrix springGrade=new ColorMatrix(new[]{
         new[]{.94f,0f,0f,0f,0f},new[]{0f,1.02f,0f,0f,0f},new[]{0f,0f,1.055f,0f,0f},
@@ -87,6 +151,13 @@ partial class Game {
     }
     void DrawBiomePanorama(int water,int sector,int timeOfYear,Rectangle dest){
         if(dest.Width<=0||dest.Height<=0)return;
+        bool frozen=timeOfYear==3&&water!=9;
+        Bitmap exact=SectorArt(water,sector,frozen);
+        if(exact!=null){
+            ColorMatrix exactGrade=frozen?null:timeOfYear==0?springGrade:timeOfYear==2?autumnGrade:timeOfYear==3?winterGrade:null;
+            GradePanorama(exact,SectorArtCrop(exact,dest),dest,exactGrade);
+            return;
+        }
         if(timeOfYear==3&&water>=0&&water<frozenWaters.Length&&frozenWaters[water]!=null){
             DrawSnowyWater(frozenWaters[water],sector,dest,false);
             return;
@@ -149,7 +220,9 @@ partial class Game {
     }
     void DrawWinterClose(int water,int sector,Rectangle b){
         Bitmap winter=water>=0&&water<frozenWaters.Length?frozenWaters[water]:null;
-        if(winter!=null)DrawSnowyWater(winter,sector,b,true);
+        Bitmap exact=SectorArt(water,sector,true);
+        if(exact!=null)GradePanorama(exact,SectorArtCrop(exact,b),b,null);
+        else if(winter!=null)DrawSnowyWater(winter,sector,b,true);
         else{
             Rectangle cell;bool hd;
             var wall=WaterLandscape(water,out cell,out hd);
@@ -181,6 +254,11 @@ partial class Game {
         g.Restore(snap);
     }
     void DisposeScenicAssets(){
+        for(int i=0;i<sectorArtCache.Length;i++){
+            if(sectorArtCache[i]!=null)sectorArtCache[i].Dispose();
+            sectorArtCache[i]=null;
+            sectorArtStamp[i]=0;
+        }
         foreach(var p in hdPanoramas)if(p!=null)p.Dispose();
         foreach(var p in panoramaAtlases)if(p!=null)p.Dispose();
         foreach(var p in frozenWaters)if(p!=null)p.Dispose();
