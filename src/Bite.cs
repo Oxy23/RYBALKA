@@ -71,6 +71,10 @@ partial class Game {
         takeDirection=px<240?1:px>1040?-1:Math.Sin(clock*7+species)>0?1:-1;
         sideways=method==5||Math.Cos(clock*4.2+px)>.06;
     }
+    static double HookQuality(double time,double window){
+        double progress=Clamp(time/Math.Max(.1,window),0,1);
+        return Clamp(1-Math.Max(0,progress-.42)*.68,.60,1);
+    }
     static double TakeForceAt(double seconds){
         double tug=.73+.16*Math.Sin(seconds*11)+.09*Math.Sin(seconds*22);
         return (1-Math.Exp(-18*seconds))*tug;
@@ -98,7 +102,10 @@ partial class Game {
         if(elapsed<biteTime)return;
         // A missed take leaves the lure in the water.
         state=Play.Wait;elapsed=0;
-        if(!IceJig)DelayBiteWatch(LivePresentation?25:4.5,LivePresentation?16:4);
+        if(!IceJig){
+            if(UsesRetrieveReadout)retrieveDistanceAtHook=0;
+            DelayBiteWatch(LivePresentation?25:4.5,LivePresentation?16:4);
+        }
         if(IceJig){
             echoStage=3;echoAge=0;refusals++;vSpeed=hSpeed=0;
             if(BalanceZander){zanderMayReturn=false;zanderReturned=true;}

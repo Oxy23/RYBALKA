@@ -32,7 +32,7 @@ partial class Game {
         if(!UsesRetrieveReadout||state!=Play.Wait)return;
         // Only a rod action that moved the submerged lure (or gave a
         // topwater artificial bait a real stroke) counts as a twitch.
-        if(oldDepth-lureDepth<.075&&!SurfacePlug)return;
+        if(oldDepth-lureDepth<.031&&!SurfacePlug)return;
         double floor=LakeDepth(px,py);
         lastRetrieveLift=clock;
         if(!SurfacePlug&&RetrieveBottomGap(oldDepth,floor)<=Math.Min(.40,Math.Max(.19,floor*.11))

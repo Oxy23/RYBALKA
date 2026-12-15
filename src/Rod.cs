@@ -6,7 +6,8 @@ partial class Game {
         if(twitched<1)twitched+=dt;
         double dx=handX,dy=handY;
         if(mx>=0&&my>=0&&mx<1280&&my<720){
-            double filter=MetalIce&&state==Play.Wait?1-Math.Exp(-dt*20):Math.Min(1,dt*13);
+            double filter=MetalIce&&state==Play.Wait?1-Math.Exp(-dt*20):
+                state==Play.Fight?1-Math.Exp(-dt*15):Math.Min(1,dt*13);
             handX+=(mx-handX)*filter;
             handY+=(my-handY)*filter;
         }
@@ -42,13 +43,7 @@ partial class Game {
         Sound(0);
         if(IceJig){IceLift();return;}
         if(!ActiveLure){interest*=.32;return;}
-        double beforeLift=lureDepth;
-        if(method==3||method==9){
-            actionScore=actionAge>.85&&actionAge<2.7?1.7:.58;
-            lureDepth=Math.Max(.12,lureDepth-1.24);
-        }
-        if(method==2){lureDepth=Math.Max(.18,lureDepth-.71);castX+=sidePull*30; SnapToWater(ref castX,ref castY);}
-        MarkRetrieveLift(beforeLift);
+        if(UsesRetrieveReadout)KickOpenLure();
         if(method==4)slack=Math.Max(0,slack-.12);
         actionAge=0;
     }

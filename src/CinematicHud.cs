@@ -345,9 +345,9 @@ partial class Game {
         Txt(DragLabel(Reel),x+327,y+44,14,DragLimit(Reel)>=rigLimit?Red:HudLime,true,1,80);
         Txt("A / D  ·  колесо",x+327,y+73,13,Ice,true);
         Txt(spool,x+327,y+102,14,slip?HudAmber:HudWhite,true,1,148);
-        if(rodJolt>.35){
-            Glass(39,y-37,351,30,10,HudGraphite,219);
-            Txt("Не дёргайте удилище: скачок нагрузки",214,y-22,14,HudAmber,true,1,333);
+        if(!string.IsNullOrEmpty(fightCue)){
+            Glass(21,y-37,402,30,10,HudGraphite,219);
+            Txt(fightCue,222,y-22,14,HudAmber,true,1,384);
         }
     }
     void HudStroke(){

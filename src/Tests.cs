@@ -57,6 +57,16 @@ partial class Game{
             report.AppendLine(setups+" combinations / all 160 reachable");
             for(int m=0;m<12;m++){
                 season=m>=6&&m<=8||m==11?3:2;SelectWater(m==9||m==10?9:0);StartTrip();SetGear(m);
+                // This smoke test requires landing at least one fish with
+                // each technique, not landing a 30 kg sea fish on a starter
+                // outfit. Break, drag and spool exhaustion have their own tests.
+                int[] smokeMarineSlots={5,6,7,8};
+                int[] smokeGear=null,smokeOwned=null;
+                if(Sea){
+                    smokeGear=smokeMarineSlots.Select(slot=>equipped[slot]).ToArray();
+                    smokeOwned=smokeMarineSlots.Select(slot=>owned[slot]).ToArray();
+                    foreach(int slot in smokeMarineSlots){owned[slot]|=1<<8;equipped[slot]=8;}
+                }
                 if(Winter){
                     upgrades[4]=1;
                     Press();Release();
@@ -102,6 +112,12 @@ partial class Game{
                 if(m==9){Step(LandingDuration+.01);Shot("result");}
                 report.AppendLine(gear[m]+" -> "+fish[species]+" "+Weight(grams));
                 Claim(m%2==0);Release();
+                if(smokeGear!=null){
+                    for(int i=0;i<smokeMarineSlots.Length;i++){
+                        equipped[smokeMarineSlots[i]]=smokeGear[i];owned[smokeMarineSlots[i]]=smokeOwned[i];
+                    }
+                    Save();
+                }
             }
             int balance=coins;coins=0;LoadProfile();Check(coins==balance&&total==12,"save");
             GoHome();coins=80;upgrades[4]=0;PanelMode(3);ShopSelect(12);Shot("checkPurchase");
@@ -159,6 +175,7 @@ partial class Game{
             using(var economy=new Game(true))economy.EconomyTests(report);
             using(var pacing=new Game(true))pacing.BitePacingTests(report);
             using(var retrieveHud=new Game(true))retrieveHud.RetrieveHudTests(report);
+            using(var waterPhysics=new Game(true))waterPhysics.WaterPhysicsTests(report);
             using(var lure=new Game(true))lure.LureSetTests(report);
             using(var portraits=new Game(true))portraits.BaitPortraitTests(report);
             using(var newShop=new Game(true))newShop.BaitShopRegressionTests(report);

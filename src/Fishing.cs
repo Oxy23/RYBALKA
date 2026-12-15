@@ -253,7 +253,7 @@ partial class Game {
                 break;
             case Play.Wait:
                 if(method==4)slack=Math.Max(0,slack-.21);
-                if(method==2||method==4)actionAge=0;
+                if(method==4)actionAge=0;
                 break;
         }
     }
@@ -276,6 +276,7 @@ partial class Game {
         StartBiteWatch();
         castX=px;castY=py;lineLeft=1;
         lureDepth=method==2?.4:method==4?.1:CanDepth?Math.Min(depth,LakeDepth(px,py)):LakeDepth(px,py);
+        ResetOpenWaterMotion();
         ResetRetrieveReadout();
         if(method==1)PutFeed(px,py,92,9);
         if(IceJig)InitEcho();
@@ -283,7 +284,8 @@ partial class Game {
         Sound(1);
     }
     void BeginFight(){
-        StartFight();
+        double quality=state==Play.Bite?HookQuality(hookTime,biteTime):1;
+        StartFight(quality);
         Sound(1);
     }
     void ResetRod(){
@@ -384,27 +386,11 @@ partial class Game {
         if(!MetalIce)wetAge+=dt;
         if(IceJig){UpdateEcho(dt);return;}
         double effort=1,b=LakeDepth(px,py);
-        if(held){
-            lineLeft-=dt*(method==2||method==3?.085:.16)*(1+ReelBoost)*ReelPace;
-            if(method!=2&&method!=3){
-                double k=Math.Min(1,dt*.16*ReelPace/Math.Max(.01,lineLeft));
-                px+=(640-px)*k;py+=(LandingY-py)*k;
-            }
-        }
-        if(method==2||method==3){
-            if(method==2){
-                castX+=dt*sidePull*23;
-                SnapToWater(ref castX,ref castY);
-                lureDepth=SurfacePlug?Clamp(lureDepth+(.095-lureDepth)*Math.Min(1,dt*4.6),.07,.23):
-                    Clamp(lureDepth+dt*((held?-.49*ReelPace:1.12*BaitSinkModifier(bait))-Clamp(raiseSpeed*.002,-1.2,1.2)),.35,b);
-                effort=held?(actionAge<1.6?1.08:.62):actionAge<2.6?1.44:0;
-            }
-            px=640+(castX-640)*lineLeft;py=LandingY+(castY-LandingY)*lineLeft;
-        }
-        if(method==3||method==9){
-            double target=b;
-            lureDepth=Clamp(lureDepth+dt*(.82*BaitSinkModifier(bait)-Clamp(raiseSpeed*.004,-1,3)),.12,target);
-            effort=actionAge<2.9?actionScore:.035;
+        if(UsesRetrieveReadout)effort=StepOpenWaterMotion(dt);
+        else if(held){
+            lineLeft-=dt*.16*(1+ReelBoost)*ReelPace;
+            double k=Math.Min(1,dt*.16*ReelPace/Math.Max(.01,lineLeft));
+            px+=(640-px)*k;py+=(LandingY-py)*k;
         }
         if(method==4){
             slack=Math.Max(0,slack+dt*(held?-.95*ReelPace:.18+Math.Abs(wind)*.022));lineLeft-=dt*.049;
@@ -421,10 +407,12 @@ partial class Game {
         SnapToWater(ref px,ref py);
         lureDepth=Math.Min(lureDepth,LakeDepth(px,py));
         if(lineLeft<=0){ResetRod();Tell("Леска смотана. Выберите точку нового заброса.");return;}
-        double intensity=LivePresentation?.014:ActiveLure?(method==9?.065:.089):.124;
-        if(Encounter(dt,effort*BaitWorkModifier(bait)*(perfect?1.09:1),intensity)){
+        if(UsesRetrieveReadout&&followingFish>=0){StepOpenFollow(dt,effort);return;}
+        double intensity=LivePresentation?.014:ActiveLure?(method==9?.095:.12):.124;
+        if(Encounter(dt,effort*(UsesRetrieveReadout?1:BaitWorkModifier(bait))*(perfect?1.09:1),intensity)){
             int target=Choose(px,py,bait,lureDepth,false);
             if(target<0){DelayBiteWatch(5,5);return;}
+            if(UsesRetrieveReadout){StartOpenFollow(target);return;}
             species=target;Take(LivePresentation?2.35:1.75);
         }
     }
