@@ -6,7 +6,7 @@ using System.Drawing.Imaging;
 partial class Game {
     readonly Bitmap[] panoramaAtlases=new Bitmap[5];
     readonly Bitmap[] hdPanoramas=new Bitmap[10];
-    Bitmap icePanorama;
+    Bitmap icePanorama,crushedIce;
     readonly Bitmap[] frozenWaters=new Bitmap[9];
     static readonly double[] viewingPositions={.08,.29,.51,.73,.96};
     static readonly ColorMatrix springGrade=new ColorMatrix(new[]{
@@ -35,7 +35,7 @@ partial class Game {
             hdPanoramas[0]=revisedLake;
         }
         for(int i=0;i<frozenWaters.Length;i++)frozenWaters[i]=SceneResource("water-frozen-"+i+".jpg");
-        LoadCinematicGear();
+        crushedIce=SceneResource("hole-ice.png");
     }
     Bitmap OldWaterArt(int id){
         if(scenes[id]==null)scenes[id]=SceneResource(id==0?"lake.png":"scene"+id+".png");
@@ -188,11 +188,7 @@ partial class Game {
         foreach(var p in fishes)if(p!=null)p.Dispose();
         if(iceArt!=null)iceArt.Dispose();
         if(icePanorama!=null)icePanorama.Dispose();
-        if(bareGrip!=null)bareGrip.Dispose();
-        if(glovedGrip!=null)glovedGrip.Dispose();
         if(crushedIce!=null)crushedIce.Dispose();
-        if(reelingHand!=null)reelingHand.Dispose();
-        if(castingHand!=null)castingHand.Dispose();
-        if(iceReelDisk!=null)iceReelDisk.Dispose();
+        DisposeTackleView();
     }
 }

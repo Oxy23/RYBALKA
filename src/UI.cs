@@ -99,7 +99,7 @@ partial class Game {
         Txt(fish[species],640,172,32,ReferenceText,true,1,493);
         // Keep a subtle contact shadow, not a coloured badge across the lake.
         for(int j=0;j<6;j++)Oval(640,384,252-j*20,24-j*3,0x040608,25,true);
-        FishArt(species,640,292,320);
+        DrawCatchPreview3D();
         Txt(Weight(grams),640,413,31,accent,true);
         string fact=prize?"Порог "+Weight(rank==CatchRank.Blue?blueAt[species]:trophyAt[species])+"    /    Цена ×"+Premium(rank)+(record?"    /    Личный рекорд":""):
             Rarity(species)+" рыба   /   "+places[place];

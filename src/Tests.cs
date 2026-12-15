@@ -96,7 +96,7 @@ partial class Game{
                     if(m==2&&j==48)Shot("fight");
                 }
                 Check(state==Play.Result,"landing "+Weight(grams)+" remaining "+distance+" stamina "+stamina);
-                if(m==9)Shot("result");
+                if(m==9){Step(LandingDuration+.01);Shot("result");}
                 report.AppendLine(gear[m]+" -> "+fish[species]+" "+Weight(grams));
                 Claim(m%2==0);Release();
             }

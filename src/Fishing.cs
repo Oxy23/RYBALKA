@@ -6,6 +6,11 @@ using System.Windows.Forms;
 partial class Game {
     enum Play {Ready,Walk,Charge,Air,Drill,Wait,Bite,Fight,Result}
     Play state;
+    const double LandingDuration=1.45;
+    double landingStart=double.NegativeInfinity;
+    bool LandingActive{get{return state==Play.Result&&clock<landingStart+LandingDuration;}}
+    double LandingProgress{get{return Clamp((clock-landingStart)/LandingDuration,0,1);}}
+    void SkipLanding(){landingStart=double.NegativeInfinity;}
     const int TrapLimit=5;
     int TrapCount {get{return CountSectorTraps();}}
     Hole Trap(int number){return FindSectorTrap(number);}
@@ -42,7 +47,7 @@ partial class Game {
     bool CanDepth{get{return method==0||method==5||method==6||method==7||method==11;}}
     void StartTrip(){
         ClearRodStations();
-        menu=false;overlay=0;paused=false;note="";notice=0;feedCount=5;feedLife=0;
+        menu=false;overlay=0;paused=false;note="";notice=0;feedCount=5;feedLife=0;SkipLanding();
         hour=new[]{10.0,6.0,8.0,11.0}[season];weather=Winter?2:0;wind=1.4;
         feetX=640;feetY=570;ResetSectorTrip();NewSpot(true);ax=season==0?615:spotX;ay=season==0?536:spotY;
         SetGear(BagAvailable(preferredMethod)?preferredMethod:Sea?9:new[]{0,0,2,6}[season]);state=Play.Ready;held=false;elapsed=0;Save();
@@ -263,7 +268,7 @@ partial class Game {
     }
     void Miss(string s){ResetRod();Tell(s);Sound(4);}
     void Land(){
-        state=Play.Result;held=false;elapsed=0;notice=0;
+        state=Play.Result;held=false;elapsed=0;notice=0;landingStart=clock;
         record=grams>best[species];
         price=ValueOf(species,grams);
         fishXP=CatchExperience(species,grams,perfect);
@@ -271,7 +276,7 @@ partial class Game {
     }
     void Claim(bool release){
         if(state!=Play.Result)return;
-        CaptureProfileCatch();
+        SkipLanding();CaptureProfileCatch();
         total++;counts[species]++;best[species]=Math.Max(grams,best[species]);
         int previousLevel=AnglerLevel;
         xp+=release?ReleaseExperience(fishXP):fishXP;

@@ -35,6 +35,16 @@ partial class Game {
             int history=logCount,startingCoins=coins,startingXP=xp,startingTotal=total;
             species=4;grams=820;Land();
             int payout=price,earned=fishXP;
+            Check(LandingActive&&CloseIce,"winter catch starts a lift before the result");
+            Check(View3D.Project(LandingFishPosition(.83)).Y+110<View3D.Project(LandingFishPosition(0)).Y,
+                "fish visibly clears the ice, not a stationary 3D card");
+            Key(Keys.Enter);Check(state==Play.Result&&coins==startingCoins,"no accidental sale during lift");
+            Step(.34);Shot("catch-fish-emerging");
+            Check(LandingActive&&foregroundTriangles>120,"real fish mesh drawn while crossing the waterline");
+            Step(.72);Shot("catch-fish-on-line");
+            Check(LandingActive&&foregroundTriangles>120,"real fish mesh drawn above the ice");
+            Step(LandingDuration+.015);
+            Check(!LandingActive&&state==Play.Result,"lift ends before result actions are enabled");
             Shot("catch-same-hole");
             mx=509;my=560;ClickGame();Release();
             Check(state==Play.Wait&&CloseIce&&Near(px,py)==hole&&px==hole.x&&py==hole.y,
@@ -52,6 +62,7 @@ partial class Game {
             Shot("catch-back-at-hole");
 
             species=4;grams=650;Land();
+            Key(Keys.Space);Check(!LandingActive&&state==Play.Result,"skip reveals the catch without claiming it");
             Key(Keys.L);
             Check(state==Play.Wait&&CloseIce&&Near(px,py)==hole&&total==startingTotal+2&&coins==startingCoins+payout,
                 "release also continues without adding sale money");
@@ -71,7 +82,7 @@ partial class Game {
             Release();Step(dt);Check(reelSpeed==0,"Shift cannot pull line without reeling");
             OnKeyUp(shift);
             log.AppendLine("Shift reel / summer +65%, ice +65%, fight "+normal.ToString("F2")+" -> "+swift.ToString("F2")
-                +" m/s / sale and release resume same hole, depth, sonar and fresh bite timer; R exits OK");
+                +" m/s / lift, skip, sale and release resume same hole, depth, sonar and fresh bite timer; R exits OK");
         }finally{
             foreach(string extra in extras)File.Delete(savePath+extra);
         }

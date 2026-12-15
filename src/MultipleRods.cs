@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 partial class Game {
     const int RodStationCount=3;
@@ -258,6 +258,7 @@ partial class Game {
     }
     void DrawParkedRods(){
         if(menu||Winter)return;
+        View3D view=null;
         for(int i=0;i<RodStationCount;i++){
             RodStationFrame f=rodStations[i];
             if(i==rodStationIndex||f==null||!f.Wet||f.Water!=place||f.Season!=season)continue;
@@ -265,20 +266,22 @@ partial class Game {
             bool biting=f.Stage==Play.Bite;
             double pulse=biting?3.5*Math.Sin(clock*17+i):0;
             int tint=biting?HudAmber:0xd2deda;
-            double tipX=root+Clamp((x-root)*.43,-156,156),tipY=580+pulse-.15*(540-y);
-            // Each parked blank has its own cork grip, metal rest, line and water mark.
-            double middleX=(root+tipX)*.5,middleY=(725+tipY)*.5;
-            Line(root,728,middleX,middleY,0x151d1d,6.1f);
-            Line(root-1,728,middleX-1,middleY,0x7f8882,1.1f);
-            Line(middleX,middleY,tipX,tipY,0x1c2424,3);
-            Line(middleX-1,middleY,tipX-1,tipY,tint,.8f,190);
-            Line(root,728,root+(tipX-root)*.2,728+(tipY-728)*.2,0xa07448,8.5f);
-            Line(root-2,728,root+(tipX-root)*.2-2,728+(tipY-728)*.2,0xd0ab70,2.8f);
-            Line(middleX,middleY+5,middleX,730,0x152125,3);
-            Line(middleX-8,middleY-6,middleX,middleY+5,0x162226,3);
-            Line(middleX+8,middleY-6,middleX,middleY+5,0x162226,3);
-            Line(tipX,tipY,x,y,tint,.9f,166);
+            float tipX=(float)(root+Clamp((x-root)*.43,-156,156)),tipY=(float)(580+pulse-.15*(540-y));
+            if(view==null)view=BeginTackleView();
+            if(rodModel==null)rodModel=new RodModel3D();
+            V3 seat=View3D.At(root,727,.99f),tip=View3D.At(tipX,tipY,1.81f);
+            V3 dir=(tip-seat).Unit;
+            RodModel3D.DrawRest(view,seat,tip);
+            V3 actual=rodModel.DrawBlank(view,seat+dir*.145f,tip,false,f.Method,biting?.13f:0,0,(float)pulse*.065f);
+            rodModel.DrawLine(view,seat+new V3(0,.052f,.03f),actual,View3D.At(x,y,SceneDistance(y)),false,biting?1.9f:7f);
             Oval(x,y,biting?29:15,biting?10:5,tint,biting?236:162,false,1.15f);
+        }
+        if(view!=null)FinishTackleView(view);
+        for(int i=0;i<RodStationCount;i++){
+            RodStationFrame f=rodStations[i];
+            if(i==rodStationIndex||f==null||!f.Wet||f.Water!=place||f.Season!=season)continue;
+            int x=(int)f.X,y=(int)f.Y;
+            bool biting=f.Stage==Play.Bite;
             Glass(x-15,y-28,30,18,6,biting?HudAmber:HudGraphite,biting?245:182);
             Txt("F"+(5+i),x,y-19,12,biting?Ink:HudWhite,true);
         }

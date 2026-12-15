@@ -168,6 +168,10 @@ partial class Game : Form {
     void Key(Keys k){
         if(k==Keys.F3){showFPS=!showFPS;Invalidate();return;}
         if(k==Keys.F11){FullScreen();return;}
+        if(LandingActive){
+            if(k==Keys.Space||k==Keys.Escape){SkipLanding();Invalidate();}
+            return;
+        }
         if(overlay==5&&BagSearchKey(k))return;
         if(overlay==3&&ShopSearchKey(k))return;
         if(k==Keys.Escape){Back();return;}

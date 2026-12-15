@@ -5,9 +5,8 @@ using System.Windows.Forms;
 
 partial class Game {
     void CinematicVisualTests(StringBuilder report) {
-        Check(bareGrip!=null&&glovedGrip!=null&&crushedIce!=null&&reelingHand!=null&&castingHand!=null,"both bare hands, ice grip and rim compiled");
-        Check(bareGrip.Width>=650&&glovedGrip.Width>=690&&reelingHand.Width>=400&&crushedIce.Width>=670,"foreground asset native resolution");
-        Check(bareGrip.GetPixel(0,0).A<8&&glovedGrip.GetPixel(0,0).A<8&&crushedIce.GetPixel(0,0).A<8,"alpha-safe foreground corners");
+        Check(crushedIce!=null&&crushedIce.Width>=670&&crushedIce.GetPixel(0,0).A<8,"transparent ice rim");
+        VerifyMeshProjection();
         for(int i=0;i<frozenWaters.Length;i++){
             Check(frozenWaters[i]!=null&&frozenWaters[i].Width>=1500&&frozenWaters[i].Height>=850,"snowy panorama for "+places[i]);
             if(i>0)Check(frozenWaters[i].GetPixel(430,390).ToArgb()!=frozenWaters[i-1].GetPixel(430,390).ToArgb(),"independent winter environment");
@@ -16,6 +15,7 @@ partial class Game {
         hour=6.17;weather=0;ax=642;ay=453;mx=642;my=453;
         WristPose ready=ScenicWrist(false,false);
         SaveLandscapeProof("cinema-summer-ready");
+        Check(foregroundTriangles>1200,"summer displayed mesh triangles, not a cutout");
         Press();
         Step(.65);
         Check(state==Play.Charge,"cinema charge uses native input");
@@ -56,6 +56,7 @@ partial class Game {
         Check(CloseIce&&state==Play.Wait,"cinema ice context reached from its hole");
         Step(.23);
         SaveLandscapeProof("cinema-winter-praktik");
+        Check(foregroundTriangles>1000,"winter displayed mesh triangles, not a cutout");
         handY=390;handX=220;WristPose left=ScenicWrist(true,false);
         handX=1060;WristPose right=ScenicWrist(true,false);
         Check(right.X-left.X>83&&Math.Abs(right.Y-left.Y)<1,"independent side-to-side winter wrist");
@@ -65,24 +66,35 @@ partial class Game {
         WristPose jigGrip=ScenicWrist(true,false);
         Check(jigGrip.Y<restGrip.Y-9&&jigGrip.Angle<restGrip.Angle-4,"jig stroke lifts glove and rod together");
         SaveLandscapeProof("cinema-winter-jig");
-        report.AppendLine("Cinematic presentation: 9 unique frozen panoramas, cutout alpha, cast, clean crank mask, reversed phase, two-handed retrieve, Shift, hook and independent winter axes OK");
+        report.AppendLine("Cinematic presentation: 9 frozen panoramas, perspective and Z occlusion, 3D crank orbit/line roller, two-handed mesh motion, cast, hook and independent winter axes OK");
+    }
+    void VerifyMeshProjection(){
+        using(var view=new View3D()){
+            var triangle=new[]{0,1,2};
+            var red=new Mesh3(new[]{View3D.At(512,250,.8f),View3D.At(750,250,.8f),View3D.At(620,520,.8f)},null,triangle,0xf52c26);
+            var blue=new Mesh3(new[]{View3D.At(512,250,1.8f),View3D.At(750,250,1.8f),View3D.At(620,520,1.8f)},null,triangle,0x1534e7);
+            view.Begin();view.Draw(red,Basis3.World);view.Draw(blue,Basis3.World);
+            int px=620,py=345;
+            Check(view.DepthAt(px,py)>1&&((view.PixelAt(px,py)>>16)&255)>(view.PixelAt(px,py)&255),"real Z test hides background independent of order");
+            view.Begin();view.Draw(blue,Basis3.World);view.Draw(red,Basis3.World);
+            Check(view.DepthAt(px,py)>1,"Z buffer order independence");
+            view.Begin();Check(view.DepthAt(px,py)==0&&view.PixelAt(px,py)==0,"3D frame clears old geometry instead of leaving reel ghosts");
+        }
     }
     void VerifySingleCrank(){
-        int width=bareGrip.Width,height=bareGrip.Height;
-        using(var reference=SceneResource("grip-summer.png"))
-            Check(reference.GetPixel(43*reference.Width/480,301*reference.Height/480).A>140,"mask test checks the old knob position");
-        Check(reelingHand.GetPixel((int)(reelingHand.Width*ReelingFingerX),(int)(reelingHand.Height*ReelingFingerY)).A<48,
-            "left hand has an open contact point, not a second painted knob");
-        for(int py=279;py<=321;py+=3)for(int px=22;px<=79;px+=3)
-            Check(bareGrip.GetPixel(px*width/480,py*height/480).A==0,"static reel has no old crank silhouette");
-        var dst=new RectangleF(0,0,480,480);
-        var idle=ProjectCrank(dst,0);var turn=ProjectCrank(dst,350);
-        double direction=(idle.Knob.X-idle.Hub.X)*(turn.Knob.Y-idle.Hub.Y)-
-            (idle.Knob.Y-idle.Hub.Y)*(turn.Knob.X-idle.Hub.X);
-        Check(direction<0,"advance of line winds in the reversed visual direction");
-        for(int i=0;i<36;i++){
-            var p=ProjectCrank(dst,i*10);
-            Check(p.Hub==idle.Hub&&Distance(p.Hub.X,p.Hub.Y,p.Knob.X,p.Knob.Y)>38,"single fixed spindle with a continuous projected orbit");
+        using(var view=new View3D()){
+            V3 grip=View3D.At(947,600,.68f);
+            Basis3 rig=Basis3.Along(grip,new V3(-.14f,-.41f,.93f),-grip.Unit);
+            view.Begin();Basis3 a=FishingTackle3D.Draw(view,rig,false,2,0,0,0);
+            view.Begin();Basis3 b=FishingTackle3D.Draw(view,rig,false,2,270,90,0);
+            view.Begin();Basis3 c=FishingTackle3D.Draw(view,rig,false,2,180,180,0);
+            view.Begin();Basis3 d=FishingTackle3D.Draw(view,rig,false,2,360,360,0);
+            Check((a.Origin-b.Origin).Length>.032f&&(a.Origin-c.Origin).Length>.06f,"knob travels on a 3D crank orbit");
+            Check((a.Origin-d.Origin).Length<.002f,"knob returns to the same point after a full turn");
+            Check(Math.Abs(V3.Dot(a.Origin-c.Origin,rig.Z))<.016f,"knob orbits a stable physical axis");
+            V3 line=FishingTackle3D.LineExit(rig,false,2,0,0);
+            V3 cast=FishingTackle3D.LineExit(rig,false,2,0,1);
+            Check((line-cast).Length>.012f,"bail has a separate 3D cast pose");
         }
     }
 }

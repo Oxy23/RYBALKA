@@ -6,7 +6,7 @@ using System.Windows.Forms;
 using System.Text;
 partial class Game {
     bool loopTest;
-    readonly string[] trialNames={"Sonar","Fight","Wind + rain","5 traps","Depth","Menu","Journal","Shop","Waters","Night sonar","Bag","Dawn chart"};
+    readonly string[] trialNames={"Sonar","Fight","Wind + rain","5 traps","Depth","Menu","Journal","Shop","Waters","Night sonar","Bag","Dawn chart","3D Retrieve","3D Drill","3D Fish","3D parked rods","3D Landing","3D Catch UI"};
     readonly System.Collections.Generic.List<double> intervals=new System.Collections.Generic.List<double>();
     readonly StringBuilder trialLog=new StringBuilder();
     double trialStart,lastPresentation;
@@ -29,6 +29,25 @@ partial class Game {
             if(trialIndex==9)hour=23;
         }else if(trialIndex==1){
             season=2;SelectWater(0);StartTrip();SetGear(2);TrialFight(4100,16);turnIn=.09;
+        }else if(trialIndex==12){
+            season=1;SelectWater(0);StartTrip();SetGear(2);
+            px=670;py=445;BeginWait();threshold=1e6;Press();
+            for(int i=0;i<38;i++)Step(.01);
+        }else if(trialIndex==13){
+            season=3;SelectWater(0);StartTrip();SetGear(7);
+            px=650;py=495;state=Play.Drill;drilled=.32;heat=.23;held=true;
+        }else if(trialIndex==14){
+            season=1;SelectWater(0);StartTrip();SetGear(2);TrialFight(2900,16);
+            distance=4.2;held=true;turnIn=2.8;
+        }else if(trialIndex==15){
+            season=1;SelectWater(0);StartTrip();SetGear(1);
+            px=670;py=445;BeginWait();threshold=1e6;
+            SelectRodStation(1);px=841;py=463;BeginWait();threshold=1e6;
+            SelectRodStation(2);px=532;py=460;BeginWait();threshold=1e6;
+        }else if(trialIndex==16||trialIndex==17){
+            season=3;SelectWater(0);StartTrip();SetGear(7);upgrades[4]=1;
+            px=710;py=445;BeginWait();species=6;grams=2480;Land();
+            if(trialIndex==17)SkipLanding();
         }else if(trialIndex==3){
             season=3;SelectWater(0);StartTrip();SetGear(8);hour=23;
             for(int j=0;j<5;j++)holes.Add(new Hole(360+j*146,398+j%2*104){number=j+1,flag=j==1?0:50});
@@ -112,7 +131,7 @@ partial class Game {
                     if(p95>worstP95){worstP95=p95;worst=trialNames[trialIndex];}
                     if(trialIndex%3!=0)report.Append("  |  ");
                     report.AppendFormat("{0}: {1:F2}/{2:F2}",trialNames[trialIndex],sum/samples,p95);
-                    if(trialIndex%3==2)report.AppendLine();
+                    if(trialIndex%3==2||trialIndex==trialNames.Length-1)report.AppendLine();
                 }
                 report.AppendFormat("1920x1080 worst p95 {0:F2} ms ({1}); >16.67 ms: {2}/{3} frames.",
                     worstP95,worst,slow,samples*trialNames.Length);

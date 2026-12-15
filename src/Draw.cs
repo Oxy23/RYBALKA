@@ -34,6 +34,7 @@ partial class Game {
     }
     bool OnWater{get{return LakeSurface.Contains(mx,my);}}
     void ClickGame(){
+        if(LandingActive)return;
         for(int i=buttons.Count-1;i>=0;i--)if(buttons[i].Item1.Contains(mx,my)){
             Sound(0);buttons[i].Item2();Invalidate();return;
         }
@@ -198,7 +199,8 @@ partial class Game {
         BeginViewport(gr,scale,x0,y0,background);
         World(mapVisible||bakedNight>0?0:night);
         if(menu)Home();else if(overlay==0&&!paused&&state!=Play.Result)CinematicHud();
-        if(!menu&&state==Play.Result){Shade();Result();}
+        if(!menu&&state==Play.Result&&!LandingActive){Shade();Result();}
+        else if(!menu&&LandingActive)Txt("Пробел   Пропустить",41,688,14,HudWhite);
         if(paused){Shade();PauseScreen();}
         if(notice>0&&!menu&&overlay==0&&!paused&&state!=Play.Result)HudNotice();
     }
@@ -257,6 +259,7 @@ partial class Game {
             Oval(feedX,feedY,137,32,0xc0ddaa,alpha,false,1f);
             Oval(feedX,feedY,135,30,0x0d1b19,alpha/2,false,.8f);
         }
+        View3D trapsView=null;
         if(!menu&&Winter&&!CloseIce)foreach(Hole h in holes){
             Oval(h.x,h.y+1,60,23,0x5d829d,126,true);
             Oval(h.x,h.y,55,21,0xdce9f2,240,true);
@@ -266,20 +269,19 @@ partial class Game {
             if(h.flag>=0){
                 int y=(int)h.y,x=(int)h.x;
                 int height=h.flag==0?72:31;
-                int fabric=h.flag==0?0xff573a:0xebaa3c;
-                Oval(x-1,y-2,49,10,0x0b181d,186,true);
-                Line(x-3,y-3,x-3,y-height,0x20292d,3);
-                using(var brush=new SolidBrush(C(fabric))){
-                    g.FillPolygon(brush,new[]{new Point(x-2,y-height),new Point(x+29,y-height+2),
-                      new Point(x+26,y-height+12),new Point(x+29,y-height+22),new Point(x-2,y-height+21)});
-                }
-                Txt(h.number.ToString(),x+11,y-height+11,14,h.flag==0?Light:Ink,true);
-                Oval(x-9,y-11,19,19,0x10191d,255,true);
-                Oval(x-9,y-11,12,12,0x849498,255,false,2);
-                Oval(x-9,y-11,4,4,Ice,220,true);
+                if(trapsView==null)trapsView=BeginTackleView();
+                Oval(x-1,y-2,49,10,0x0b181d,155,true);
+                RodModel3D.DrawTipUp(trapsView,View3D.At(x,y,SceneDistance(y)),height,clock*(1.3+wind*.18)+h.number,h.flag==0);
                 Hole current=h;
                 if(state==Play.Ready)Hit(x-6,y-height-4,42,29,()=>VisitTrap(current));
 
+            }
+        }
+        if(trapsView!=null){
+            FinishTackleView(trapsView);
+            foreach(Hole h in holes)if(h.flag>=0){
+                int y=(int)h.y-(h.flag==0?72:31);
+                Txt(h.number.ToString(),(int)h.x+11,y+10,13,h.flag==0?Light:Ink,true);
             }
         }
         if(!menu){
