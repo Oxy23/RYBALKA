@@ -45,6 +45,7 @@ internal static partial class FishingWorldModels3D {
         }
         void Dorsal(FishParts parts,bool detail,float x0,float x1,float alt,int rayCount,int color,
             float lean=.63f,bool spiny=false,bool sail=false){
+            alt*=alt>0?shape.Dorsal:1+(shape.Dorsal-1)*.52f;
             int n=detail?rayCount:Math.Max(5,rayCount*2/3);
             // Duplicate each high-resolution spine tip with two nearby valley
             // points for a natural notched crest, not a row of coarse wedges.
@@ -72,12 +73,13 @@ internal static partial class FishingWorldModels3D {
         void Caudal(FishParts parts,bool detail){
             int count=detail?26:16;
             var rays=new Ray3[count+1];
-            bool spatulate=type==Form.Flat||type==Form.Catfish||type==Form.Burbot||type==Form.Goby;
+            bool spatulate=Id!=24&&(type==Form.Flat||type==Form.Catfish||type==Form.Burbot||type==Form.Goby||Id==140||Id==142||Id==143||Id==153);
             bool crescent=type==Form.Ocean&&(Id==156||Id==128||Id==135||Id==133);
             bool uneven=type==Form.Sturgeon||type==Form.Shark;
             bool squared=type==Form.Cod;
             float span=type==Form.Eel?.021f:type==Form.Ray?.009f:spatulate?.081f:
                 type==Form.Deep?.15f:crescent?.166f:uneven?.15f:type==Form.Pike?.115f:.134f;
+            span*=shape.Tail;
             float root=bodyEnd-.021f;
             float cy=Radius(bodyEnd).Y;
             V3 hinge=new V3(root,cy,0);
@@ -86,11 +88,12 @@ internal static partial class FishingWorldModels3D {
                 float lobes=(float)Math.Pow(t,crescent?.72:1.04);
                 float x;
                 if(spatulate)x=1-.074f*t*t;
-                else if(squared)x=.992f-.024f*t*t;
+                else if(squared)x=.992f-.024f*shape.Fork*t*t;
                 else if(type==Form.Eel)x=1-.021f*t*t;
                 else if(type==Form.Ray)x=.997f-.011f*t;
                 else if(uneven)x=.875f+(.115f+(u<0?.008f:-.067f))*lobes;
-                else x=1-(crescent?.157f:type==Form.Deep?.123f:type==Form.Pike?.079f:.111f)*(1-lobes)-.022f*t*t*t;
+                else x=1-(crescent?.157f:type==Form.Deep?.123f:type==Form.Pike?.079f:.111f)*shape.Fork*(1-lobes)-.022f*t*t*t;
+                x=Math.Max(root+.013f,x);
                 float y=span*u;
                 if(uneven)y*=u<0?1.18f:.72f;
                 if(type==Form.Deep&&u>0)y*=1.067f;
@@ -109,10 +112,10 @@ internal static partial class FishingWorldModels3D {
             var rays=new Ray3[count+1];
             for(int j=0;j<=count;j++){
                 float t=(float)j/count;
-                float shape=Sin((.31f+t*2.83f));
+                float outline=Sin((.31f+t*2.83f));
                 float row=t-.45f;
                 V3 foot=On(x+.036f*t,angle+13*t,side,-.0012f);
-                V3 tip=anchor+trailing*(reach*(.42f+.66f*shape))+cross*(reach*row*shape*.96f);
+                V3 tip=anchor+trailing*(reach*(.42f+.66f*outline))+cross*(reach*row*outline*.96f);
                 if(pelvic)tip+=new V3(.013f,.001f,0);
                 rays[j]=new Ray3(foot,tip,.26f+.36f*(j%3==0?1:0));
             }
@@ -175,8 +178,16 @@ internal static partial class FishingWorldModels3D {
                     Dorsal(parts,detail,.614f,.754f,-.065f,11,neutral);
                     break;
                 case Form.Eel:
-                    Dorsal(parts,detail,Id==104?.396f:.33f,bodyEnd-.003f,.025f,29,dorsal,.40f);
-                    Dorsal(parts,detail,.432f,bodyEnd-.002f,-.020f,26,neutral,.38f);
+                    if(Id==27){
+                        Dorsal(parts,detail,.455f,.57f,.039f,9,dorsal,.53f);
+                        Dorsal(parts,detail,.645f,.73f,-.029f,8,neutral);
+                    }else if(Id==104){
+                        Dorsal(parts,detail,.48f,.63f,.030f,9,dorsal);
+                        Dorsal(parts,detail,.67f,bodyEnd-.003f,.037f,19,dorsal);
+                    }else{
+                        Dorsal(parts,detail,.33f,bodyEnd-.003f,.025f,29,dorsal,.40f);
+                        Dorsal(parts,detail,.432f,bodyEnd-.002f,-.020f,26,neutral,.38f);
+                    }
                     break;
                 case Form.Flat:
                     Dorsal(parts,detail,.071f,bodyEnd-.026f,.034f,29,neutral,.64f);
@@ -191,11 +202,16 @@ internal static partial class FishingWorldModels3D {
                     Dorsal(parts,detail,.405f,bodyEnd-.017f,-.037f,25,neutral,.43f);
                     break;
                 case Form.Burbot:
-                    if(Id!=121&&Id!=118)Dorsal(parts,detail,.215f,.329f,.063f,8,dorsal,.61f);
-                    Dorsal(parts,detail,Id==121?.172f:Id==118?.215f:.366f,bodyEnd-.023f,.041f,23,dorsal,.48f);
+                    if(Id!=121&&Id!=118&&Id!=102)Dorsal(parts,detail,.215f,.329f,.063f,8,dorsal,.61f);
+                    Dorsal(parts,detail,Id==121||Id==102?.172f:Id==118?.215f:.366f,bodyEnd-.023f,.041f,23,dorsal,.48f);
                     Dorsal(parts,detail,.423f,bodyEnd-.019f,-.039f,21,neutral,.46f);
                     break;
                 case Form.Goby:
+                    if(Id==24||Id==26||Id==29){
+                        Dorsal(parts,detail,.42f,.534f,.048f,9,dorsal);
+                        Dorsal(parts,detail,.583f,.682f,-.039f,8,neutral);
+                        break;
+                    }
                     Dorsal(parts,detail,.225f,.413f,.117f,12,dorsal,.75f,true);
                     Dorsal(parts,detail,.433f,.717f,.060f,13,dorsal,.72f);
                     Dorsal(parts,detail,.499f,.738f,-.055f,13,neutral,.70f);
@@ -206,7 +222,7 @@ internal static partial class FishingWorldModels3D {
                     Dorsal(parts,detail,Id==3?.465f:.509f,.758f,Id==3?-.073f:-.059f,21,neutral,.55f);
                     break;
                 case Form.Carp:
-                    Dorsal(parts,detail,.294f,Id==10?.525f:.682f,.091f,20,dorsal,.48f);
+                    Dorsal(parts,detail,.294f,Id==10||Id>=34&&Id<=37?.525f:.682f,.091f,20,dorsal,.48f);
                     Dorsal(parts,detail,.581f,.747f,-.055f,11,neutral,.60f);
                     break;
                 case Form.Ocean:
@@ -221,6 +237,12 @@ internal static partial class FishingWorldModels3D {
                     break;
                 case Form.Ray:RayWings(parts,detail);return;
                 default:
+                    if(Id==97)Dorsal(parts,detail,.248f,.402f,.101f,12,dorsal,.58f,true);
+                    if(Id==78)for(int j=0;j<3;j++){
+                        float xsp=.325f+j*.050f;
+                        Dorsal(parts,false,xsp,xsp+.020f,.066f-j*.009f,5,dorsal,.40f,true);
+                    }
+                    if(Id>=62&&Id<=73)Dorsal(parts,detail,.71f,.771f,.024f,7,dorsal);
                     Dorsal(parts,detail,.336f,.509f,.084f,11,dorsal,.62f);
                     Dorsal(parts,detail,.562f,.729f,-.057f,10,neutral,.74f);
                     break;
@@ -229,11 +251,11 @@ internal static partial class FishingWorldModels3D {
             for(int side=-1;side<=1;side+=2){
                 if(type==Form.Flat&&(Id==124?side<0:side>0))continue;
                 float x=type==Form.Pike?.259f:type==Form.Zander?.248f:type==Form.Eel?.119f:.214f;
-                float reach=type==Form.Shark?.218f:type==Form.Goby?.153f:type==Form.Eel?.047f:type==Form.Catfish?.153f:.120f;
+                float reach=Id==74?.30f:Id==141?.27f:type==Form.Shark?.218f:type==Form.Goby?.153f:type==Form.Eel?.047f:type==Form.Catfish?.153f:.120f;
                 int col=type==Form.Perch?Blend(a.fin,a.back,.64f):Blend(neutral,a.flank,.28f);
                 PairedFin(parts,detail,side,x,type==Form.Shark?130:104,reach,
                     type==Form.Shark?.173f:type==Form.Goby?.112f:.058f,.062f,col);
-                if(type!=Form.Eel&&type!=Form.Flat){
+                if((type!=Form.Eel||Id==27)&&type!=Form.Flat&&Id!=74){
                     float pelvis=type==Form.Pike?.421f:type==Form.Deep?.334f:type==Form.Perch||type==Form.Zander?.283f:.377f;
                     PairedFin(parts,detail,side,pelvis,145,.087f,.053f,.057f,a.fin,true);
                 }

@@ -29,7 +29,8 @@ partial class Game {
         double lift=EaseView(t/.67);
         double close=EaseView((t-.37)/.46);
         double dry=EaseView((t-.32)/.27);
-        double swing=dry*(.28-.18*t)*Math.Sin(14.1*(t-.292));
+        double kick=EaseView((t-.22)/.14)*(1-EaseView((t-.63)/.32));
+        double swing=dry*(.27-.18*t)*Math.Sin(14.1*(t-.292));
         double heading=viewFishYaw+(Math.Cos(viewFishYaw)<0?Math.PI-viewFishYaw:-viewFishYaw)*pivot;
         heading+=.23*Math.Sin(8*t+.44)+.09*dry*Math.Sin(21*t);
         double pitch=.079+(Math.PI*.5-.079)*pivot+swing;
@@ -38,7 +39,10 @@ partial class Game {
         V3 along=new V3(co*c,s,si*c);
         V3 below=new V3(-co*s,c,-si*s);
         V3 side=new V3(-si,0,co);
-        float twist=(float)(dry*(.16+.38*Math.Sin(t*10.1)));
+        // Keep the hook high and let the shoulders and flank roll around the line.
+        // The twist rises with the first tail kick and damps before the result.
+        double handed=Math.Cos(viewFishYaw)<0?-1:1;
+        float twist=(float)(handed*(.41*kick+.21*dry+.26*kick*Math.Sin(16*(t-.32))));
         float a=(float)Math.Cos(twist),b=(float)Math.Sin(twist);
 
         double targetPixels=Clamp(222+60*size,234,356);
@@ -58,8 +62,8 @@ partial class Game {
         return new LandingPose3D{
             rig=new Basis3(centre,along,below*a+side*b,side*a-below*b),
             surface=surface,length=length,
-            phase=species*.491+22*t-4*t*t,
-            effort=(float)Clamp(.88-.46*t+.12*Math.Sin(18*t),.25,1)
+            phase=species*.491+22*t-6*t*t,
+            effort=(float)Clamp(.71-.38*t+kick*(.29+.12*Math.Sin(24*t)),.25,1)
         };
     }
 

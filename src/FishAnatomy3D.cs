@@ -122,7 +122,7 @@ internal static partial class FishingWorldModels3D {
             var eyeSurface=parts.Add(0x211c14,.45f);
             var hard=parts.Add(Blend(a.belly,0xf4eee2,.45f),.24f);
             var bumps=parts.Add(Blend(a.back,a.belly,.45f),.16f);
-            bool barbels=type==Form.Catfish||type==Form.Carp&&Id!=34&&Id!=37||type==Form.Burbot||type==Form.Sturgeon||type==Form.Cod;
+            bool barbels=Id==24||Id==26||Id==27||Id==29||Id==138||type==Form.Catfish&&Id!=146||type==Form.Carp&&(Id<34||Id>39)||type==Form.Burbot&&Id!=102&&Id!=121||type==Form.Sturgeon||type==Form.Cod;
             for(int side=-1;side<=1;side+=2){
                 float eye=type==Form.Pike?.160f:type==Form.Eel?.066f:type==Form.Catfish?.103f:type==Form.Shark?.097f:.105f;
                 float size=type==Form.Catfish?.0133f:type==Form.Eel?.0125f:type==Form.Zander?.0236f:
@@ -135,7 +135,7 @@ internal static partial class FishingWorldModels3D {
                 }else if(type==Form.Ray&&side<0){
                     RealEye(eyeSurface,detail,side,.102f,69,.0138f);
                     RealEye(eyeSurface,detail,side,.108f,105,.0138f);
-                }else if(type!=Form.Ray)RealEye(eyeSurface,detail,side,eye,type==Form.Pike?65:type==Form.Shark?78:73,size);
+                }else if(type!=Form.Ray)RealEye(eyeSurface,detail,side,eye,type==Form.Pike?65:type==Form.Shark?78:Id==35||Id==36?96:73,size*shape.Eye);
 
                 // Curved cheek opening with an overlapping operculum crest.
                 int cuts=type==Form.Shark?5:1,segments=detail?12:7;
@@ -172,7 +172,7 @@ internal static partial class FishingWorldModels3D {
                     int n=type==Form.Pike?13:type==Form.Zander?9:9;
                     for(int i=0;i<n;i++){
                         float t=(i+1f)/(n+2),x=jawEnd*t;
-                        bool fang=type==Form.Zander&&(i==1||i==4);
+                        bool fang=type==Form.Zander&&Id!=96&&(i==1||i==4);
                         V3 tooth=On(x,MouthAngle(x),side,-.0048f)+new V3(0,-.00015f,0);
                         float tall=(fang?.0123f:.0061f)*(1-.48f*t),wide=tall*.26f;
                         V3 p=tooth+new V3(-wide,0,0),q=tooth+new V3(wide,0,side*.001f),r=tooth+new V3(wide*.64f,tall,-side*.0015f);

@@ -8,6 +8,7 @@ internal static partial class FishingWorldModels3D {
         internal readonly int Id;
         readonly Anatomy a;
         readonly Form type;
+        readonly SpeciesShape3 shape;
         readonly float bodyEnd,jawEnd,opening;
         readonly V3[] profile=new V3[16]; // vertical radius, centre height, lateral radius
         static readonly float[] station={0,.018f,.044f,.078f,.119f,.167f,.223f,.29f,.37f,.46f,.55f,.644f,.716f,.768f,.813f,.84f};
@@ -22,14 +23,14 @@ internal static partial class FishingWorldModels3D {
         double phase;
         float energy,gape;
         internal SwimmingFish(char family,int id){
-            Id=id;Family=family;a=new Anatomy(family,id);type=a.type;
+            Id=id;Family=family;a=new Anatomy(family,id);type=a.type;shape=SpeciesProfiles3D.Get(id);
             bodyEnd=type==Form.Eel?.98f:type==Form.Ray?.82f:type==Form.Burbot||type==Form.Catfish?.881f:.84f;
-            jawEnd=type==Form.Pike?.181f:type==Form.Catfish?.162f:type==Form.Zander?.127f:type==Form.Shark?.115f:
-               type==Form.Trout||type==Form.Goby?.098f:type==Form.Sturgeon?.065f:type==Form.Deep?.061f:.078f;
-            opening=type==Form.Pike?.030f:type==Form.Catfish||type==Form.Zander?.022f:type==Form.Shark?.012f:.011f;
+            jawEnd=shape.Snout*(type==Form.Pike?.181f:type==Form.Catfish?.162f:type==Form.Zander?.127f:type==Form.Shark?.115f:
+               type==Form.Trout||type==Form.Goby?.098f:type==Form.Sturgeon?.065f:type==Form.Deep?.061f:.078f);
+            opening=shape.Gape*(type==Form.Pike?.030f:type==Form.Catfish||type==Form.Zander?.022f:type==Form.Shark?.012f:.011f);
             for(int i=0;i<profile.Length;i++)profile[i]=Section(i);
         }
-        float X(int i){return station[i]*bodyEnd/.84f;}
+        float X(int i){float x=station[i];return (x+shape.Shoulder*Smooth(x/.22f)*(1-Smooth((x-.46f)/.34f)))*bodyEnd/.84f;}
         V3 Section(int i){
             float h=height[i],w=width[i],x=station[i],y=0;
             switch(type){
@@ -94,7 +95,9 @@ internal static partial class FishingWorldModels3D {
                     if(Id==156||Id==135){h*=.80f+.28f*Smooth(x/.36f);w*=1.22f;}
                     break;
             }
-            return new V3(a.h*h,y,a.w*w);
+            float head=1-Smooth((x-.055f)/.22f), peduncle=Smooth((x-.62f)/.20f);
+            float neck=1+(shape.Head-1)*head, stock=1+(shape.Peduncle-1)*peduncle;
+            return new V3(a.h*h*shape.Height*neck*stock,y*shape.Height,a.w*w*shape.Girth*neck*stock);
         }
         static float Smooth(float x){x=Math.Max(0,Math.Min(1,x));return x*x*(3-2*x);}
         static V3 Hermite(V3 p,V3 q,V3 dp,V3 dq,float t){
