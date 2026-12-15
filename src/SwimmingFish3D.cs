@@ -17,7 +17,9 @@ internal static partial class FishingWorldModels3D {
         const int Bones=40;
         readonly Basis3[] spine=new Basis3[Bones+1];
         readonly float[] ripples=new float[Bones+1];
-        FishPart[] low,high,current;
+        FishPart[] low,high,current,catalogParts;
+        FishCatalogModels3D.Model catalog;
+        bool catalogChecked;
         FishParts staging;
         int warmStage;
         double phase;
@@ -281,7 +283,25 @@ internal static partial class FishingWorldModels3D {
             AnatomyHead(m,detail);
             return m.Bake();
         }
+        bool UseCatalog(){
+            if(!catalogChecked){
+                catalogChecked=true;
+                catalog=FishCatalogModels3D.Get(Id);
+                if(catalog!=null){
+                    catalogParts=new FishPart[catalog.Parts.Length];
+                    for(int i=0;i<catalogParts.Length;i++){
+                        Mesh3 m=catalog.Parts[i];
+                        // Original texture meshes have no cut jaw. The same
+                        // bend and roll animation still moves the whole fish.
+                        catalogParts[i]=new FishPart(m,new float[m.Points.Length],
+                            new float[m.Points.Length],0,new V3(),new FinRay[0]);
+                    }
+                }
+            }
+            return catalogParts!=null;
+        }
         internal void Warm(){
+            if(UseCatalog())return;
             // Spread construction over approach frames. No catch-state event,
             // assets, or allocation happens at the detail switch itself.
             if(warmStage==10)return;
@@ -328,13 +348,17 @@ internal static partial class FishingWorldModels3D {
         internal V3 Draw(View3D v,Basis3 basis,double time,float strength,float waterY){
             phase=time;
             energy=.275f+.725f*strength;
-            float pixels=759*basis.X.Length/Math.Max(.075f,basis.Origin.Z);
-            // Hysteresis prevents changing LOD at every small bob of the rod.
-            bool close=current==high&&high!=null;
-            bool detailed=pixels>=(close?199:219)&&
-                (float.IsInfinity(waterY)||Math.Abs(basis.X.Y)>basis.X.Length*.29f||pixels>=(close?265:292));
-            if(detailed){if(high==null)high=Make(true);current=high;}
-            else{if(low==null)low=Make(false);current=low;}
+            bool baked=UseCatalog();
+            if(baked)current=catalogParts;
+            else{
+                float pixels=759*basis.X.Length/Math.Max(.075f,basis.Origin.Z);
+                // Hysteresis prevents changing LOD at every small bob of the rod.
+                bool close=current==high&&high!=null;
+                bool detailed=pixels>=(close?199:219)&&
+                    (float.IsInfinity(waterY)||Math.Abs(basis.X.Y)>basis.X.Length*.29f||pixels>=(close?265:292));
+                if(detailed){if(high==null)high=Make(true);current=high;}
+                else{if(low==null)low=Make(false);current=low;}
+            }
             gape=opening*(.32f+(.2f+.45f*energy)*(.5f+.5f*Sin(phase*.83)));
             float wave=type==Form.Eel?9.8f:type==Form.Ocean?4.8f:5.7f;
             V3 at=new V3(-.5f,-.024f*energy*Sin(phase*.56),0);
@@ -358,13 +382,20 @@ internal static partial class FishingWorldModels3D {
                 ripples[i]=basis.Y.Y*(.006f*Sin(29*s+phase*.91)+.004f*Sin(19*s-phase*.62));
                 previous=axis;
             }
-            V3 mouth=On(0,MouthAngle(0),1);
-            V3 jaw=spine[0].Point(new V3(type==Form.Pike?-.0145f:-.0052f,mouth.Y-.0017f,0));
-            if(Id==104)jaw=spine[0].Point(new V3(-.011f,.006f,0));
-            if(jawStart>0){
-                float x=jawStart+.18f*(jawEnd-jawStart);
-                V3 p=On(x,MouthAngle(x),1);
-                jaw=spine[(int)(x*Bones+.5f)].Point(new V3(x,p.Y,0));
+            V3 jaw;
+            if(baked){
+                V3 anchor=catalog.Mouth;
+                int bone=Math.Max(0,Math.Min(Bones,(int)(anchor.X*Bones+.5f)));
+                jaw=spine[bone].Point(anchor);
+            }else{
+                V3 mouth=On(0,MouthAngle(0),1);
+                jaw=spine[0].Point(new V3(type==Form.Pike?-.0145f:-.0052f,mouth.Y-.0017f,0));
+                if(Id==104)jaw=spine[0].Point(new V3(-.011f,.006f,0));
+                if(jawStart>0){
+                    float x=jawStart+.18f*(jawEnd-jawStart);
+                    V3 p=On(x,MouthAngle(x),1);
+                    jaw=spine[(int)(x*Bones+.5f)].Point(new V3(x,p.Y,0));
+                }
             }
             bool immersed=!float.IsInfinity(waterY);
             float tilt=immersed?.65f*waterY/Math.Max(.075f,basis.Origin.Z):0;

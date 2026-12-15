@@ -45,8 +45,7 @@ partial class Game {
         echoAge+=dt;
         if(echoStage==0){
             // Preserve the rare-encounter gate and its original settling period.
-            double attraction=.022+Math.Min(1.45,signal*1.37)/(1+agitation*1.9);
-            if(!Encounter(dt,attraction,.106))return;
+            if(!WinterMetalEncounter(dt))return;
             int target=Choose(px,py,bait,lureDepth,false);
             if(target<0)DelayBiteWatch(5,5);else{StartBalanceEcho(target);SelectBottomApproach();}
             return;
@@ -56,7 +55,7 @@ partial class Game {
             double radius=.13+balanceHome*.172;
             SwimBalance(dt,balanceHome+.06,Math.Sign(balanceSide)*Math.Max(1.1,radius*1.55),.18);
             if((echoAge>1.3&&Math.Abs(fishDepth-balanceHome)<.10&&EchoGain(fishAcross,fishDepth)<.11)||echoAge>16){
-                echoStage=0;fishDepth=-1;echoAge=0;DelayBiteWatch(9.5,7.5);
+                echoStage=0;fishDepth=-1;echoAge=0;DelayBiteWatch(8,6.5);
             }
             return;
         }
@@ -90,6 +89,15 @@ partial class Game {
         }
         double targetX=across*(echoStage==1?.52:.87);
         if(BalanceZander&&!ZanderApproachControl(dt,gap,glideUp,speed,ref trail,ref targetX))return;
+        // A committed fish closes the last few centimetres itself before taking.
+        // Keep the movement bounded and do not pull it onto an erratic lure.
+        bool closeForTake=echoStage==2&&gap<.36&&fright<.55&&burst<.12&&speed<.47
+            &&balanceStrike>.54*balanceRoll&&(!BalanceZander||!zanderHover||rest>.42);
+        if(closeForTake){
+            trail=Math.Min(balanceHome,lureDepth+.034);
+            targetX=across;
+            pace=Math.Max(pace,.37);
+        }
         SwimBalance(dt,trail,targetX,pace);
         if(echoStage==1&&gap<.36&&echoAge>.32){echoStage=2;echoAge=0;}
 
@@ -109,6 +117,6 @@ partial class Game {
             balanceStrike+=dt*drive*IceStrikeDrive*Math.Max(.12,1-.80*fright);
         }else balanceStrike=Math.Max(0,balanceStrike-dt*.17);
         if(fright>.94||balanceSpent>balanceBudget||echoAge>16)LeaveBalanceEcho();
-        else if(strike>0&&balanceStrike>balanceRoll)Take(1.85);
+        else if(strike>0&&balanceStrike>balanceRoll)TryIceTake(1.85);
     }
 }

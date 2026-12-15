@@ -13,7 +13,8 @@ internal static class FishSkins3D {
     internal sealed class Skin {
         internal readonly int[] Texels;
         internal readonly int PixelWidth,PixelHeight;
-        internal Skin(int[] pixels,int w,int h){Texels=pixels;PixelWidth=w;PixelHeight=h;}
+        internal readonly bool DirectAlbedo;
+        internal Skin(int[] pixels,int w,int h,bool direct=false){Texels=pixels;PixelWidth=w;PixelHeight=h;DirectAlbedo=direct;}
     }
     static readonly int[][] pages=new int[10][];
     static readonly Dictionary<int,Skin> loaded=new Dictionary<int,Skin>();
@@ -241,7 +242,8 @@ internal static class FishSkins3D {
         }
     }
     internal static Skin Get(int id){
-        if(id<0||id>=160)return null;
+        if(id>=FishCatalogModels3D.FirstTexture)return FishCatalogModels3D.Texture(id);
+        if(id<0)return null;
         Skin skin;
         if(loaded.TryGetValue(id,out skin))return skin;
         if(id>=3&&id<=6){

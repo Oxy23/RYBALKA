@@ -177,3 +177,14 @@ Game art spritesheet of 16 different fish species. Landscape wide 3:2 transparen
 ### Новые виды водоёмов
 
 Десять самостоятельных пейзажей `water-hd-0.jpg` … `water-hd-9.jpg` и основа зимней поверхности `water-winter.jpg` сгенерированы для этой игры. Пейзажи сохраняются в собственном разрешении 1672×941, загружаются отдельно от миниатюр, кадрируются по сектору и тонируются по сезону. Лунка, снасти, подписи, карты, рельеф, береговые контуры и маркеры являются игровым рендером. Схемы условны и не предназначены для реальной навигации.
+
+### Textured low-poly fish in the game
+The live fish renderer uses all 160 indexed models in `fish-model-00.dat`
+through `fish-model-09.dat`. The usual species thumbnails stay available.
+The model textures wrap the species art directly, including the eyes, gills
+and fin markings; the pike and zander use the supplied pike/zander sheet.
+Mouth attachment, swimming motion, water clipping, landing net and gaff run in
+the original game renderer. Each record is loaded by the normal catalog ID.
+To regenerate the resources from the separate 160-GLB catalog, unpack the
+GLBs together with `manifest.json`, install Python dependencies NumPy and
+Pillow, and run `python tools/pack_fish.py --source path/to/glb-and-manifest`.

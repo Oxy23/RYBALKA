@@ -30,6 +30,7 @@ partial class Game{
                 sheet.Save("tests/catalog.png",System.Drawing.Imaging.ImageFormat.Png);
             }
             Check(fish.Distinct().Count()==CountFish,"species");
+            LowPolyFishCatalogTests(report);
             bool[] possible=new bool[CountFish];
             int setups=0;
             for(int p=0;p<10;p++)for(int s=0;s<4;s++){

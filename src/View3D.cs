@@ -334,6 +334,7 @@ internal sealed class View3D:IDisposable {
         int texWidth=texture==null?0:texture.PixelWidth,texHeight=texture==null?0:texture.PixelHeight;
         int txMax=texWidth-1,tyMax=texHeight-1;
         bool closeSkin=texWidth>FishSkins3D.Width;
+        bool directAlbedo=texture!=null&&texture.DirectAlbedo;
         int[] texels=texture==null?null:texture.Texels;
         DrawnTriangles++;
         for(int y=startY;y<=endY;y++){
@@ -361,7 +362,8 @@ internal sealed class View3D:IDisposable {
                     float mix=closeSkin?.34f+u*2.7f:(u-.14f)*8.8f;
                     if(mix<0)mix=0;else if(mix>.84f)mix=.84f;
                     float sampleU=u;
-                    if(u<.20f)sampleU=closeSkin?.20f+(.20f-u)*.39f:.16f+.2f*u;
+                    if(directAlbedo)mix=1;
+                    else if(u<.20f)sampleU=closeSkin?.20f+(.20f-u)*.39f:.16f+.2f*u;
                     float fx=sampleU*(txMax);
                     float fy=v*(tyMax);
                     if(fx<0)fx=0;else if(fx>txMax)fx=txMax;
@@ -376,15 +378,26 @@ internal sealed class View3D:IDisposable {
                     // version of the pigment. Scale edges locally break up
                     // that glint without screen-space grain or frame noise.
                     float l=m/164f;
-                    float bounce=v>.46f?(v-.46f)*.61f:0;
-                    l+=bounce;
-                    float slope=(int)((row0>>8)&255)-(int)((row1>>8)&255);
-                    float peak=l-bounce-1.10f+slope*.0025f;
-                    float wet=peak>0?Math.Min(77,peak*peak*245):0;
-                    float detail=slope*(.13f-.05f*mix)+bounce*57;
-                    int rr=Channel((int)(red+(((albedo>>16)&255)*l-red)*mix+detail+wet*.90f));
-                    int gg=Channel((int)(green+(((albedo>>8)&255)*l-green)*mix+detail+wet));
-                    int bb=Channel((int)(blue+((albedo&255)*l-blue)*mix+detail+wet*1.10f));
+                    int rr,gg,bb;
+                    if(directAlbedo){
+                        // This UV includes eyes, gills and fins. Keep the
+                        // original pigment and light the 3D surface over it.
+                        l=.31f+.77f*l;
+                        float wet=Math.Max(0,l-1.11f)*21;
+                        rr=Channel((int)(((albedo>>16)&255)*l+wet));
+                        gg=Channel((int)(((albedo>>8)&255)*l+wet));
+                        bb=Channel((int)((albedo&255)*l+wet));
+                    }else{
+                        float bounce=v>.46f?(v-.46f)*.61f:0;
+                        l+=bounce;
+                        float slope=(int)((row0>>8)&255)-(int)((row1>>8)&255);
+                        float peak=l-bounce-1.10f+slope*.0025f;
+                        float wet=peak>0?Math.Min(77,peak*peak*245):0;
+                        float detail=slope*(.13f-.05f*mix)+bounce*57;
+                        rr=Channel((int)(red+(((albedo>>16)&255)*l-red)*mix+detail+wet*.90f));
+                        gg=Channel((int)(green+(((albedo>>8)&255)*l-green)*mix+detail+wet));
+                        bb=Channel((int)(blue+((albedo&255)*l-blue)*mix+detail+wet*1.10f));
+                    }
                     int color=unchecked((int)0xff000000)|(rr<<16)|(gg<<8)|bb;
                     layer[idx]=opacity==255?color:BlendMembrane(layer[idx],color,opacity);
                 }

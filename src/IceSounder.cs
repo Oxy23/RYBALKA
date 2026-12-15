@@ -186,6 +186,15 @@ partial class Game {
             int k=(logCount-1-i)%lureLog.Length;
             int x=EchoRight-i*(EchoRight-EchoLeft)/(lureLog.Length-1);
             PlotLureEcho(k,i,x,top,bottom);
+            if(biteEcho[k]&&LureEchoInBeam(k,bottom)&&Math.Round(fishPower[k]*(sensitivity+1))>0){
+                // Keep both colours readable at true overlap, without offsetting their depth.
+                if(lureLog[k]>=top){
+                    int y=LureBandRow(lureLog[k],top,bottom);
+                    EchoRect(x,y-3,Math.Min(2,EchoRight-x+1),1,0xffcf43);
+                    EchoRect(x,y+3,Math.Min(2,EchoRight-x+1),1,0xffcf43);
+                }
+                if(i==0)EchoRect(EchoLiveX+EchoLiveW-6,LureBandRow(lureLog[k],0,bottom)-1,4,3,0xffcf43);
+            }
         }
         var bounds=new Rectangle(0,0,SounderWidth,SounderHeight);
         var bits=sounderFrame.LockBits(bounds,ImageLockMode.WriteOnly,PixelFormat.Format32bppPArgb);

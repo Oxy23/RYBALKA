@@ -35,7 +35,11 @@ partial class Game {
         echoTick+=dt;
         if(echoTick<.08)return;
         echoTick-=.08;
+        StoreEchoSample();
+    }
+    void StoreEchoSample(){
         int idx=logCount%145;
+        biteEcho[idx]=state==Play.Bite;
         lureLog[idx]=Math.Sqrt(lureDepth*lureDepth+across*across);
         returnLog[idx]=EchoGain(across,lureDepth);
         fishLog[idx]=fishDepth<0?-1:Math.Sqrt(fishDepth*fishDepth+fishAcross*fishAcross);
@@ -130,11 +134,17 @@ partial class Game {
             SampleEcho(h);
         }
     }
+    // A settled lure can be noticed by passing fish without constant jigging.
+    // Motion is still the stronger attractor; the existing strike rules decide the take.
+    bool WinterMetalEncounter(double dt){
+        if(!MetalIce)return false;
+        double attraction=.105+Math.Min(1.45,signal*1.37)/(1+agitation*1.9);
+        return Encounter(dt,attraction,.136);
+    }
     void ReactToMetal(double dt,double speed){
         echoAge+=dt;
         if(echoStage==0){
-            double attraction=.022+Math.Min(1.45,signal*1.37)/(1+agitation*1.9);
-            if(Encounter(dt,attraction,.106)){
+            if(WinterMetalEncounter(dt)){
                 int target=Choose(px,py,bait,lureDepth,false);
                 if(target<0){DelayBiteWatch(5,5);return;}
                 species=target;
@@ -149,7 +159,7 @@ partial class Game {
             fishDepth=Math.Min(baseDepth,fishDepth+dt*.54);
             fishAcross*=Math.Exp(-dt*2);
             if(echoAge>3||fishDepth>=baseDepth){
-                echoStage=0;fishDepth=-1;echoAge=0;DelayBiteWatch(9.5,7.5);
+                echoStage=0;fishDepth=-1;echoAge=0;DelayBiteWatch(8,6.5);
             }
             return;
         }
@@ -170,10 +180,10 @@ partial class Game {
             closeTime+=dt*(goodPause?1.36:flutter?1.05:pike?.96:.63);
         }else closeTime=Math.Max(0,closeTime-dt*(Balance&&gap<.60?.43:.55));
         double chance=Clamp(.566+(goodPause?.18:0)+(flutter?.11:0)+(GearTier(Balance?9:10,LureGrade)*.009)-fright*.51-Math.Max(0,rest-5)*.09,.06,.86);
-        if(fright>.91||echoAge>7.5||closeTime>decide){
-            if(attack&&fright<=.91&&closeTime>decide&&temper<chance){
-                Take(1.85);
-            }else{echoStage=3;echoAge=0;refusals++;}
+        if(fright>.91||echoAge>7.5||(closeTime>decide&&HasIceTakeContact)){
+            if(!attack||fright>.91||closeTime<=decide||temper>=chance||!TryIceTake(1.85)){
+                echoStage=3;echoAge=0;refusals++;
+            }
         }
     }
 }

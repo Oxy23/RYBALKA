@@ -4,6 +4,7 @@ partial class Game {
     bool CloseIce{get{return Winter&&!menu&&(state==Play.Wait||state==Play.Bite||state==Play.Fight||state==Play.Result);}}
     double feetX,feetY,startDistance;
     double[] lureLog=new double[145],fishLog=new double[145];
+    readonly bool[] biteEcho=new bool[145];
     int logCount,echoStage,visits,refusals;
     double fishDepth,echoAge,echoTick,drift,decide,baseDepth,dropAge,liftSpeed,temper,slowMove,fright;
     // The full water column is useful as soon as the tackle enters the ice.
@@ -42,8 +43,8 @@ partial class Game {
         else lureDepth=Math.Min(wanted,lureDepth+dt*(dropAge<baseDepth/2+.24?2.45:fall));
         echoAge+=dt;
         if(echoStage==0){
-            double effect=actionAge<1.8?actionScore:.056;
-            if(dropAge>baseDepth/2&&Encounter(dt,effect,.115)){
+            double effect=actionAge<1.8?actionScore:.12;
+            if(dropAge>baseDepth/2&&Encounter(dt,effect,.138)){
                 int targetFish=Choose(px,py,bait,lureDepth,false);
                 if(targetFish<0){DelayBiteWatch(5,5);SampleEcho(dt);return;}
                 species=targetFish;
@@ -55,15 +56,15 @@ partial class Game {
             fishDepth+=Clamp(target-fishDepth,-dt*drift,dt*.35);
             if(echoStage==1&&Math.Abs(fishDepth-lureDepth)<.28&&echoAge>.95){echoStage=2;echoAge=0;}
             double chance=Clamp(.59+Math.Min(.23,slowMove*.8)+(actionAge>.68?.12:0)-fright-(actionAge>6?.18:0),.11,.88);
-            if(echoAge>8||fright>.98||echoStage==2&&echoAge>decide){
-                if(echoStage==2&&temper<chance&&Math.Abs(fishDepth-lureDepth)<.38){
-                    Take(1.85);
-                }else{echoStage=3;echoAge=0;refusals++;}
+            if(echoAge>8||fright>.98||(echoAge>decide&&HasIceTakeContact)){
+                if(fright>.98||temper>=chance||!TryIceTake(1.85)){
+                    echoStage=3;echoAge=0;refusals++;
+                }
             }
         }else{
             fishDepth=Math.Min(baseDepth,fishDepth+dt*.56);
             if(echoAge>2.6||fishDepth>=baseDepth){
-                echoStage=0;fishDepth=-1;echoAge=0;DelayBiteWatch(9,8);
+                echoStage=0;fishDepth=-1;echoAge=0;DelayBiteWatch(8,7);
             }
         }
         SampleEcho(dt);

@@ -40,6 +40,18 @@ partial class Game {
         balanceRoll=.10;balanceStrike=.098;
         ReactToBalance(.02,.01);
         Check(state==Play.Bite&&zanderHit==0,"a patient zander can take on a pause");
+        int contact=(logCount-1)%lureLog.Length;
+        Check(biteEcho[contact]&&fishLog[contact]==lureLog[contact],"first bite sonar sample records actual contact");
+        TakeStep(.085);
+        contact=(logCount-1)%lureLog.Length;
+        Check(biteEcho[contact]&&fishLog[contact]==lureLog[contact],"lure and fish move together during the take");
+
+        ZanderCloseFixture(.25);
+        fishAcross=.235;fishDepth=lureDepth;
+        Check(!TryIceTake(1.85)&&state==Play.Wait,"lateral separation cannot trigger a winter bite");
+        fishAcross=across;echoStage=3;
+        Check(!TryIceTake(1.85)&&state==Play.Wait,"departing fish cannot trigger a winter bite");
+
 
         // The same calm presentation previously fell just short of this roll.
         ZanderCloseFixture(.25);

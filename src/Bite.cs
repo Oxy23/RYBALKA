@@ -45,6 +45,24 @@ partial class Game {
         interest+=active*waterQuality*effort*intensity;
         return interest>=threshold;
     }
+    // A take starts only at the hook, not just at a matching sonar range.
+    // The sonar measures slant range, so two separate targets can share a row.
+    const double IceTakeContact=.20;
+    bool HasIceTakeContact{
+        get{
+            double dx=fishAcross-across,dz=fishDepth-lureDepth;
+            return IceJig&&echoStage==2&&fishDepth>0&&dx*dx+dz*dz<=IceTakeContact*IceTakeContact;
+        }
+    }
+    bool TryIceTake(double window){
+        if(!HasIceTakeContact)return false;
+        Take(window);
+        fishDepth=lureDepth;
+        fishAcross=across;
+        StoreEchoSample();
+        echoTick=0;
+        return true;
+    }
     void Take(double window){
         grams=CatchWeight(species,rand.NextDouble());
         state=Play.Bite;elapsed=0;biteTime=StrikeWindow(window,Rank(species,grams));
