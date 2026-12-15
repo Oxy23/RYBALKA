@@ -62,7 +62,8 @@ partial class Game {
     void TakeStep(double dt){
         wetAge+=dt;
         if(IceJig){
-            fishDepth=lureDepth=Clamp(takeDepth+.17*TakeForce,.04,baseDepth-.02);
+            double shove=BalanceZander?(zanderHit==1?-.10:zanderHit==2?.18:.12):.17;
+            fishDepth=lureDepth=Clamp(takeDepth+shove*TakeForce,.04,baseDepth-.02);
             across=fishAcross=takeAcross+takeDirection*.12*TakeForce;
             if(Balance)StepBottomEcho(dt);
             SampleEcho(dt);
@@ -77,6 +78,7 @@ partial class Game {
         if(!IceJig)DelayBiteWatch(LivePresentation?25:4.5,LivePresentation?16:4);
         if(IceJig){
             echoStage=3;echoAge=0;refusals++;vSpeed=hSpeed=0;
+            if(BalanceZander){zanderMayReturn=false;zanderReturned=true;}
         }
     }
     void DrawBobber(int x,int y){

@@ -21,10 +21,13 @@ partial class Game {
         balanceBudget=1.5+rand.NextDouble()*3.8;
         balanceInterest=balanceSpent=balanceStrike=0;
         balanceRoll=.12-Math.Log(Math.Max(1e-10,1-rand.NextDouble()));
+        if(BalanceZander)ResetZanderPresentation();
     }
 
     void LeaveBalanceEcho() {
         echoStage=3;echoAge=0;refusals++;
+        zanderMayReturn=BalanceZander&&!zanderReturned&&zanderSawLure&&fright<.43&&temper>.25&&temper<.79;
+        zanderReturnMotion=0;
     }
 
     void SwimBalance(double dt,double targetZ,double targetX,double topSpeed) {
@@ -48,6 +51,7 @@ partial class Game {
             return;
         }
         if(echoStage==3){
+            if(BalanceZander&&ZanderReturn(dt))return;
             double radius=.13+balanceHome*.172;
             SwimBalance(dt,balanceHome+.06,Math.Sign(balanceSide)*Math.Max(1.1,radius*1.55),.18);
             if((echoAge>1.3&&Math.Abs(fishDepth-balanceHome)<.10&&EchoGain(fishAcross,fishDepth)<.11)||echoAge>16){
@@ -83,7 +87,9 @@ partial class Game {
         if(echoStage==1&&gap>.38&&balanceHome-fishDepth>riseAllowance){
             LeaveBalanceEcho();return;
         }
-        SwimBalance(dt,trail,across*(echoStage==1?.52:.87),pace);
+        double targetX=across*(echoStage==1?.52:.87);
+        if(BalanceZander&&!ZanderApproachControl(dt,gap,glideUp,speed,ref trail,ref targetX))return;
+        SwimBalance(dt,trail,targetX,pace);
         if(echoStage==1&&gap<.36&&echoAge>.32){echoStage=2;echoAge=0;}
 
         double idlePenalty=rest>4.5?Math.Min(.62,(rest-4.5)*.11):0;
@@ -94,11 +100,13 @@ partial class Game {
         bool pause=rest>.27&&rest<4.6;
         double reach=(cautious?.235:pike?.32:.27)+(glideUp>.32?.052:0);
         bool close=echoStage==2&&gap<reach&&looming<.10;
-        if(close&&burst<.12&&speed<.47&&(pause||glideUp>.32)){
-            double drive=(.13+.17*(1-temper)+.10*balanceInterest)*(pause?1:1.48);
+        double strike=BalanceZander?ZanderStrikeFactor(gap,glideUp,speed,pause,close)
+            :close&&burst<.12&&speed<.47&&(pause||glideUp>.32)?pause?1:1.48:0;
+        if(strike>0){
+            double drive=(.13+.17*(1-temper)+.10*balanceInterest)*strike;
             balanceStrike+=dt*drive*Math.Max(.12,1-.80*fright);
         }else balanceStrike=Math.Max(0,balanceStrike-dt*.17);
         if(fright>.94||balanceSpent>balanceBudget||echoAge>16)LeaveBalanceEcho();
-        else if(close&&balanceStrike>balanceRoll)Take(1.85);
+        else if(strike>0&&balanceStrike>balanceRoll)Take(1.85);
     }
 }
