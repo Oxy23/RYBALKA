@@ -28,10 +28,10 @@ partial class Game {
         if(style==5||style==8||style==10&&food==5){
             double level=style==8?.52:.83;
             double cover=.42+.77*Math.Exp(-.58*Math.Pow(above-level,2));
-            double light=Winter?(Night?.69:Dawn?1.22:1):Hot?.56:Dawn?1.24:Night?.72:1;
-            return pool*(.76+.3*phase)*cover*light;
+            double heat=Hot?.56:1;
+            return pool*(.76+.3*phase)*cover*heat;
         }
-        double period=Sea?1+.13*Math.Max(0,CurrentSpeed):Winter?(Night?.73:1):Hot?.65:Dawn?1.20:Night?.77:1;
+        double period=Sea?1+.13*Math.Max(0,CurrentSpeed):Hot?.65:1;
         return pool*window*period;
     }
     bool Encounter(double dt,double effort,double intensity){

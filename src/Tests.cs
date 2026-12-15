@@ -152,6 +152,7 @@ partial class Game{
             using(var pacing=new Game(true))pacing.BitePacingTests(report);
             using(var lure=new Game(true))lure.LureSetTests(report);
             using(var diet=new Game(true))diet.BaitPreferenceTests(report);
+            using(var rhythm=new Game(true))rhythm.FishRhythmTests(report);
             using(var progression=new Game(true))progression.ProgressionTests(report);
             DisplayTests(report);
             TrophyTests(report);

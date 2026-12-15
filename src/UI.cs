@@ -72,7 +72,7 @@ partial class Game {
         Txt(places[place],39,43,22,Light,false,1,263);
         Txt(seasons[season]+"   •   "+WeatherName+"   "+Temperature+"°C",39,74,16,Ice);
         Btn(345,20,131,48,TimeString,PassTime,false,20,"\uE823");
-        Tile(345,74,131,25,Ink,222);Txt("T    +3 часа",410,86,14,Ice,true);
+        Tile(345,74,131,25,Ink,222);Txt(DayPart+"   •   T +3 ч",410,86,13,Ice,true);
         Tile(486,20,240,48,Ink,221);Txt("Ветер "+(wind>=0?"→ ":"← ")+N(Math.Abs(wind))+" м/с",606,43,17,Light,true);
         Tile(486,74,240,25,Ink,222);Txt(Sea?(CurrentSpeed>=0?"Прилив":"Отлив"):waterTips[place],606,86,14,Ice,true);
         Btn(828,22,140,45,coins.ToString(),()=>PanelMode(3),false,19,"\uE7BF");
@@ -289,7 +289,7 @@ partial class Game {
     }
 
     int bookPage;
-    bool allFish;
+    bool allFish,showAllJournalBait;
     int[] BookIds{get{return allFish?Enumerable.Range(0,CountFish).ToArray():local[place];}}
     void BookChange(int dir){
         cachedPanel=0;
@@ -324,11 +324,16 @@ partial class Game {
         Txt("Рекорд    "+(counts[n]==0?"—":Weight(best[n]))+"     •     Уловов   "+counts[n],999,303,16,RankColor(Rank(n,best[n])),true,1,350);
         Txt(Rarity(n)+" рыба   •   "+ValueOf(n,(int)(low[n]*1000))+"–"+ValueOf(n,MaximumGrams(n))+" монет",999,326,15,Light,true,1,350);
         TrophyThresholds(n);
-        Txt("ПРИМАНКИ",828,420,14,Aqua);
-        string[] food=Enumerable.Range(0,foods.Length).Where(i=>Eats(n,i)).GroupBy(BaitBase).Select(k=>foods[k.First()]).ToArray();
-        for(int j=0;j<3;j++)Txt(string.Join(", ",food.Skip(j*3).Take(3)),828,439+j*21,16,Light,false,0,350);
-        Txt("ВОДОЁМЫ",828,511,15,Aqua);
-        for(int j=0;j<5;j++)Txt(string.Join(", ",waters[n].Skip(j*2).Take(2).Select(c=>places[c-'0'])),828,537+j*23,16,Light,false,0,350);
+        DrawFishRhythm(n);
+        Btn(1031,526,146,26,showAllJournalBait?"Водоёмы":"Все приманки",()=>showAllJournalBait=!showAllJournalBait,false,13);
+        if(showAllJournalBait){
+            Txt("ПОДХОДЯТ",828,537,15,Aqua);
+            var food=Enumerable.Range(0,BaitLegacyCount).Where(i=>Eats(n,i)).Select(i=>foods[i]).ToArray();
+            for(int j=0;j<4;j++)Txt(string.Join(", ",food.Skip(j*3).Take(3)),828,558+j*20,15,Light,false,0,350);
+        }else{
+            Txt("ВОДОЁМЫ",828,537,15,Aqua);
+            for(int j=0;j<5;j++)Txt(string.Join(", ",waters[n].Skip(j*2).Take(2).Select(c=>places[c-'0'])),828,558+j*20,15,Light,false,0,350);
+        }
     }
     void Help(){
         DialogFrame("Как ловить");

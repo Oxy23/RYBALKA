@@ -33,6 +33,7 @@ partial class Game {
                 if(waters[i].Contains("9"))diet[i]+=("vqtcs".Contains(row[2])?"A":"AB");
             }
         }
+        SetFishTraits();
         for(int p=0;p<10;p++)local[p]=Enumerable.Range(0,CountFish).Where(i=>waters[i].Contains(p.ToString())).ToArray();
     }
     static bool Predator(int i){return "efgijmopwx".IndexOf(group[i])>=0;}

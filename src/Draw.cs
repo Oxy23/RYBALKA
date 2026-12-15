@@ -132,7 +132,7 @@ partial class Game {
         buttons.Clear();
         int tint=menu?0:weather;
         bool mapVisible=!menu&&!CloseIce&&bathymetry;
-        int night=menu?0:(int)(Clamp(Math.Max(6-hour,hour-19)/2,0,1)*145);
+        int night=menu?0:(int)((1-Daylight(hour))*145);
         // Keep constant night lighting in the scenery. Dawn and dusk remain animated.
         int scene=CloseIce?44:place*4+season;
         int id=scene+64*(tint+(menu?4:mapVisible?8:0)+(night==145?16:0));

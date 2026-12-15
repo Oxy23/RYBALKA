@@ -31,8 +31,6 @@ partial class Game {
     double tension,stamina,distance,surge,loose,fishX,fishY,fishDir,turnIn,biteTime,hookTime,soundWait;
     static double Distance(double x,double y,double x2,double y2){return Math.Sqrt((x-x2)*(x-x2)+(y-y2)*(y-y2));}
     bool Hot {get{return season==1&&hour>=10&&hour<17&&weather==0;}}
-    bool Night {get{return hour<5||hour>=21;}}
-    bool Dawn {get{return hour>=5&&hour<9||hour>=17&&hour<21;}}
     string TimeString {get{return ((int)hour).ToString("00")+":"+((int)(hour*60)%60).ToString("00");}}
     string WeatherName {get{return weather==0?"Ясно":weather==1?"Облачно":Winter?"Снег":"Дождь";}}
     int Temperature{get{return new[]{10,23,9,-11}[season]+(int)(5*Math.Cos((hour-14)*Math.PI/12))-weather*2;}}
@@ -52,7 +50,7 @@ partial class Game {
         hour=(hour+3)%24;weather=rand.Next(3);wind=rand.Next(-40,41)/10.0;
         NewSpot();feedLife=0;trapCalm=0;
         foreach(var h in holes)h.flag=-1;
-        Tell((Hot?"Жара. Ищите рыбу на глубине":Night?"Ночь. Активны сом, налим и судак":Dawn?"Сумерки. Рыба идёт к берегу":WeatherName+"  •  "+TimeString)+(Winter?"  •  Жерлицы сняты":""));
+        Tell((Hot?"Жара. Ищите рыбу на глубине":DayPart+"  •  "+TimeString+"  •  J — часы клёва")+(Winter?"  •  Жерлицы сняты":""));
     }
     void SetGear(int m){method=m;bait=FoodId(FoodOptions[0]);ApplySavedKit(m);depth=m==5?2.5:m==6||m==7||m==11?12:1.5;}
     void CycleGear(int direction){
@@ -99,7 +97,7 @@ partial class Game {
             if(i==9)v*=.12;
         }else if(season==1){
             if(Hot){p+=1.8;v*=b<3?.25:1.32;}
-            if(Dawn){p*=.76;v*=1.5;}
+            if(ClockGap(hour,Sunrise)<2.1||ClockGap(hour,Sunset)<2.1)p*=.84;
             if(i==7||i==10||i==9)v*=1.9;
             if(i==12)v*=.025;
         }else if(season==2){
@@ -113,15 +111,14 @@ partial class Game {
             p+=1.1;v*=i==12||i==4?1.95:.81;
         }
         v*=HabitatWeight(i,x,y,b,level,ref p);
-        if(Night)v*=i==9||i==12||i==6?3:.35;
-        else if(i==9||i==12)v*=.27;
+        v*=FishActivity(i,hour);
         if(weather==2&&!Winter)v*=i==8||i==13||i==11?1.9:1.12;
         if(!Winter&&Distance(x,y,spotX,spotY)<95)v*=pred?(season==2?3:1.6):1.24;
         if(feedLife>0&&Distance(x,y,feedX,feedY)<87){
             double scent=Clamp((clock-feedMatures)/10,0,1)*Clamp(feedLife/24,0,1);
             v*=pred?1-.06*scent:1+1.15*scent;
         }
-        if(baseFood==1&&i==7||baseFood==3&&i==1||baseFood==6&&i==6||baseFood==7&&i==5||baseFood==9&&i==0)v*=1.75;
+        v*=SpeciesBaitFit(i,food,baseFood,Daylight(hour),Math.Max(0,b-level));
         v*=BaitPreference(i,food,baseFood,b,level);
         double ideal=("dgjmkhuvqw".IndexOf(group[i])>=0)?b:i==2||i==15||i==11?.35:Math.Min(b,p*.8);
         return v/(1+.24*Math.Pow(b-p,2)+.55*Math.Pow(level-ideal,2));
