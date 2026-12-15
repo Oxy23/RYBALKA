@@ -3,6 +3,7 @@ using System;
 partial class Game {
     // Echo phases for balance jigs: 0 empty, 4 look at the bottom, 1 rise,
     // 2 follow, 3 disengage. The screen only paints acoustic returns.
+    const double IceStrikeDrive=1.27;
     double balanceHome, balanceSide, balanceLag, balanceVz, balanceVx;
     double balanceBudget, balanceSpent, balanceInterest, balanceStrike, balanceRoll, balanceReact, balanceClimb;
 
@@ -104,7 +105,8 @@ partial class Game {
             :close&&burst<.12&&speed<.47&&(pause||glideUp>.32)?pause?1:1.48:0;
         if(strike>0){
             double drive=(.13+.17*(1-temper)+.10*balanceInterest)*strike;
-            balanceStrike+=dt*drive*Math.Max(.12,1-.80*fright);
+            // Make a viable close-range take more likely without more arrivals or a wider strike zone.
+            balanceStrike+=dt*drive*IceStrikeDrive*Math.Max(.12,1-.80*fright);
         }else balanceStrike=Math.Max(0,balanceStrike-dt*.17);
         if(fright>.94||balanceSpent>balanceBudget||echoAge>16)LeaveBalanceEcho();
         else if(strike>0&&balanceStrike>balanceRoll)Take(1.85);

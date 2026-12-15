@@ -41,6 +41,19 @@ partial class Game {
         ReactToBalance(.02,.01);
         Check(state==Play.Bite&&zanderHit==0,"a patient zander can take on a pause");
 
+        // The same calm presentation previously fell just short of this roll.
+        ZanderCloseFixture(.25);
+        zanderSawLure=true;zanderNearAge=.75;rest=.85;vSpeed=0;controlSpeed=0;
+        balanceRoll=.107;balanceStrike=.098;
+        ReactToBalance(.02,.01);
+        Check(state==Play.Bite&&zanderHit==0,"calm winter fish converts more close approaches");
+
+        ZanderCloseFixture(.25);
+        zanderSawLure=true;zanderNearAge=.75;rest=.85;vSpeed=0;controlSpeed=0;
+        fishDepth=lureDepth+.42;balanceRoll=.10;balanceStrike=.098;
+        ReactToBalance(.02,.01);
+        Check(state==Play.Wait&&balanceStrike<.098,"boost does not create bites outside strike range");
+
         ZanderCloseFixture(.54);
         zanderSawLure=true;zanderNearAge=.75;zanderHover=false;
         zanderAnchor=lureDepth+.11;ZanderHigh=lureDepth-.078;

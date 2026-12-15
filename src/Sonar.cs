@@ -54,7 +54,7 @@ partial class Game {
             double target=Math.Min(baseDepth-.03,lureDepth+.06+.07*Math.Sin(echoAge*3));
             fishDepth+=Clamp(target-fishDepth,-dt*drift,dt*.35);
             if(echoStage==1&&Math.Abs(fishDepth-lureDepth)<.28&&echoAge>.95){echoStage=2;echoAge=0;}
-            double chance=Clamp(.54+Math.Min(.23,slowMove*.8)+(actionAge>.68?.12:0)-fright-(actionAge>6?.18:0),.11,.88);
+            double chance=Clamp(.59+Math.Min(.23,slowMove*.8)+(actionAge>.68?.12:0)-fright-(actionAge>6?.18:0),.11,.88);
             if(echoAge>8||fright>.98||echoStage==2&&echoAge>decide){
                 if(echoStage==2&&temper<chance&&Math.Abs(fishDepth-lureDepth)<.38){
                     Take(1.85);

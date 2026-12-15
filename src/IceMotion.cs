@@ -169,7 +169,7 @@ partial class Game {
         if(attack){
             closeTime+=dt*(goodPause?1.36:flutter?1.05:pike?.96:.63);
         }else closeTime=Math.Max(0,closeTime-dt*(Balance&&gap<.60?.43:.55));
-        double chance=Clamp(.51+(goodPause?.18:0)+(flutter?.11:0)+(GearTier(Balance?9:10,LureGrade)*.009)-fright*.51-Math.Max(0,rest-5)*.09,.06,.86);
+        double chance=Clamp(.566+(goodPause?.18:0)+(flutter?.11:0)+(GearTier(Balance?9:10,LureGrade)*.009)-fright*.51-Math.Max(0,rest-5)*.09,.06,.86);
         if(fright>.91||echoAge>7.5||closeTime>decide){
             if(attack&&fright<=.91&&closeTime>decide&&temper<chance){
                 Take(1.85);
