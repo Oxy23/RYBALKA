@@ -103,9 +103,19 @@ partial class Game {
 
             season=1;SelectWater(0);StartTrip();SetGear(2);
             px=710;py=445;BeginWait();
-            start=lineLeft;Press();Step(.15);normal=(start-lineLeft)/.15;Release();
-            start=lineLeft;OnKeyDown(shift);Press();Step(.15);swift=(start-lineLeft)/.15;Release();OnKeyUp(shift);
-            Check(swift>normal*1.63&&swift<normal*1.67,"Shift speeds summer retrieve");
+            start=lineLeft;Press();Step(.15);normal=(start-lineLeft)/.15;
+            for(int i=0;i<32;i++)Step(dt);
+            double steadyNormal=lurePickup;
+            Release();
+            // The new spool has inertia. Compare both inputs from the same
+            // fresh, motionless cast, not a loaded spool with a stopped one.
+            px=710;py=445;BeginWait();
+            start=lineLeft;OnKeyDown(shift);Press();Step(.15);swift=(start-lineLeft)/.15;
+            for(int i=0;i<32;i++)Step(dt);
+            double steadyFast=lurePickup;
+            Release();OnKeyUp(shift);
+            Check(swift>normal*1.63&&swift<normal*1.67&&
+                steadyFast>steadyNormal*1.63&&steadyFast<steadyNormal*1.67,"Shift speeds summer retrieve");
             species=4;grams=530;Land();Claim(false);
             Check(state==Play.Ready&&!CloseIce,"open water keeps the normal cast cycle");
 
