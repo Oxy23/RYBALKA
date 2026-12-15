@@ -13,7 +13,7 @@ partial class Game {
     static readonly double[] scaleDepth={1,.95,.78,.51,1.31,.68,1.04,1.56,1.14,1.86};
     bool Sea{get{return place==9;}}
     double CurrentSpeed{get{return Sea?8*Math.Sin(hour*.51):flow[place];}}
-    string Options{get{return Winter?"67;8":methods[place];}}
+    string Options{get{return Winter?"67;8":Sea||methods[place].IndexOf('1')<0?methods[place]:methods[place]+":";}}
     string SeasonTip{get{return Sea?(new[]{"Сельдь подходит к пирсу. Возьмите креветку и настройте спуск.","На приливе ищите стаи у поверхности. Попробуйте блесну.","Стаи хищников охотятся у пирса. Подбрасывайте пилькер над дном.","Море не замерзает. Ищите треску на глубине с пилькером."})[season]:seasonTips[season];}}
     static readonly string[] fish=new string[CountFish],diet=new string[CountFish],waters=new string[CountFish];
     static readonly double[] high=new double[CountFish],low=new double[CountFish],pref=new double[CountFish];
@@ -137,6 +137,8 @@ partial class Game {
         return Clamp(size*factor,.31,2.65);
     }
     void SelectWater(int where){
-        place=where;SetGear(Options[0]-'0');
+        ClearRodStations();
+        if(place!=where){place=where;ClearWaterTrip();}
+        waterSector=0;SetGear(Options[0]-'0');
     }
 }

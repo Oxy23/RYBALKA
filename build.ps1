@@ -2,7 +2,7 @@
 Set-Location $PSScriptRoot
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $out=if ($args -contains "-stage") {"tests\Fishing-next.exe"} else {"Fishing.exe"}
-$res=Get-ChildItem .\art -File | Where-Object { $_.Extension -in '.txt','.png' } | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
+$res=Get-ChildItem .\art -File | Where-Object { $_.Extension -in '.txt','.png','.jpg' } | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
 & $compiler /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /win32icon:art\game.ico "/out:$out" /r:System.Windows.Forms.dll /r:System.Drawing.dll $res src\*.cs
 if ($LASTEXITCODE) {throw "Compile failed"}
 if ($args -contains '-test') {

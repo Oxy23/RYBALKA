@@ -161,9 +161,9 @@ partial class Game {
             new BaitSpec("Макароны-звёздочки","Растительные",3,0.25,false,BaitBank),
 
             new BaitSpec("Верховка-живец","Живцы",5,3.3,false,BaitLiveRig|BaitTipUp),
-            new BaitSpec("Живец-пескарик","Живцы",5,10.8,false,BaitLiveRig|BaitTipUp),
-            new BaitSpec("Малёк карася","Живцы",5,18.8,false,BaitLiveRig|BaitTipUp),
-            new BaitSpec("Живой бычок","Живцы",5,22.1,false,BaitLiveRig|BaitTipUp,BaitMarineBottom),
+            new BaitSpec("Живец-пескарик","Живцы",5,10.8,false,BaitLiveRig|BaitTipUp|BaitMarineBottom),
+            new BaitSpec("Малёк карася","Живцы",5,18.8,false,BaitLiveRig|BaitTipUp|BaitMarineBottom),
+            new BaitSpec("Живой бычок","Живцы",5,22.1,false,BaitLiveRig|BaitTipUp|BaitMarineBottom,BaitMarineBottom),
 
             new BaitSpec("Морской пескожил","Морские наживки",10,1.3,false,0,BaitFloat|BaitMarineBottom),
             new BaitSpec("Мясо мидии","Морские наживки",10,1.8,false,0,BaitFloat|BaitMarineBottom),

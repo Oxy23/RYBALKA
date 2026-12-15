@@ -27,23 +27,31 @@ partial class Game {
     };
     bool bathymetry;
     Bitmap depthMap;
-    int chartPlace=-1;
-    double LakeDepth(double x,double y){
+    int chartPlace=-1,chartSector=-1;
+    double LakeDepth(double x,double y){return SectorDepthAt(place,waterSector,x,y);}
+    static double LegacyDepthAt(int water,double x,double y){
+        // Keep the landing's old landscape, including its surveyed points.
         double u=(x-110)/1060,t=Clamp((574-y)/210,0,1);
-        double channel=flow[place]>0?.68+.18*Math.Sin(u*7.2+place):1.05;
+        double channel=flow[water]>0?.68+.18*Math.Sin(u*7.2+water):1.05;
         double a=(t-channel)*3;
-        double d=scaleDepth[place]*(.83+3.26*t+1.6*Math.Exp(-a*a)+.39*Math.Cos(u*16+place)+.2*Math.Sin(t*13-u*10));
-        if(Sea)d+=.6+1.4*t;
-        foreach(Basin b in basins[place])d+=(b.max-d)*b.Influence(x,y);
+        double d=scaleDepth[water]*(.83+3.26*t+1.6*Math.Exp(-a*a)+.39*Math.Cos(u*16+water)+.2*Math.Sin(t*13-u*10));
+        if(water==9)d+=.6+1.4*t;
+        foreach(Basin b in basins[water])d+=(b.max-d)*b.Influence(x,y);
         return Math.Max(.46,d);
     }
     enum Habitat {Shallow,Flat,Slope,Pit}
     Habitat HabitatAt(double x,double y,double z){
-        var b=basins[place];
-        if(b[0].Influence(x,y)>.68||b[1].Influence(x,y)>.68)return Habitat.Pit;
+        int sector=ValidTerrainSector(waterSector);
+        var b=SectorDepthMarks(place,sector);
+        if(sector==0){
+            if(b[0].Influence(x,y)>.68||b[1].Influence(x,y)>.68)return Habitat.Pit;
+        }else if(z>=2.6){
+            SectorBed bed=sectorBeds[place][sector-1];
+            for(int i=0;i<2;i++)if(b[i].max>bed.Offshore+.48&&b[i].Influence(x,y)>.68)return Habitat.Pit;
+        }
         if(z<1.85)return Habitat.Shallow;
         double rise=Math.Abs(LakeDepth(x-11,y)-LakeDepth(x+11,y))+Math.Abs(LakeDepth(x,y-6)-LakeDepth(x,y+6));
-        return rise>.89?Habitat.Slope:Habitat.Flat;
+        return rise>(sector==0?.89:.65)?Habitat.Slope:Habitat.Flat;
     }
     string BottomName(Habitat h){return h==Habitat.Pit?"Яма":h==Habitat.Slope?"Бровка":h==Habitat.Shallow?"Отмель":"Плато";}
     double HabitatWeight(int i,double x,double y,double b,double level,ref double preferred){
@@ -83,10 +91,10 @@ partial class Game {
         BitmapData data=depthMap.LockBits(new Rectangle(0,0,W,H),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
         Marshal.Copy(pixelsMap,0,data.Scan0,pixelsMap.Length);
         depthMap.UnlockBits(data);
-        chartPlace=place;
+        chartPlace=place;chartSector=ValidTerrainSector(waterSector);
     }
     void DrawMapLayer(){
-        if(chartPlace!=place)MakeMap();
+        if(chartPlace!=place||chartSector!=ValidTerrainSector(waterSector))MakeMap();
         g.DrawImage(depthMap,109,366,depthMap.Width,depthMap.Height);
     }
     void ShowMap(){
@@ -98,10 +106,12 @@ partial class Game {
             Box(334+90*i,206,90,8,colors[i]);
             Txt(labels[i],379+90*i,231,15,Light,true);
         }
-        foreach(Basin b in basins[place]){
+        int sector=ValidTerrainSector(waterSector);
+        foreach(Basin b in SectorDepthMarks(place,sector)){
             int x=(int)b.x,y=(int)b.y;
+            double actual=sector==0?b.max:LakeDepth(b.x,b.y);
             Oval(x,y,9,9,Light,255,true);
-            Tile(x-38,y+9,76,23,Ink,204);Txt(N(b.max)+" м",x,y+20,14,Light,true);
+            Tile(x-38,y+9,76,23,Ink,204);Txt(N(actual)+" м",x,y+20,14,Light,true);
         }
     }
 }

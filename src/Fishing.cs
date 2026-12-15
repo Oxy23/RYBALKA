@@ -7,10 +7,12 @@ partial class Game {
     enum Play {Ready,Walk,Charge,Air,Drill,Wait,Bite,Fight,Result}
     Play state;
     const int TrapLimit=5;
-    int TrapCount {get{return holes.Count(h=>h.flag>=0);}}
-    Hole Trap(int number){return holes.Find(h=>h.flag>=0&&h.number==number);}
+    int TrapCount {get{return CountSectorTraps();}}
+    Hole Trap(int number){return FindSectorTrap(number);}
     void VisitTrap(Hole h){
         if(state!=Play.Ready||menu||paused||overlay!=0||!Winter||h==null||h.flag<0)return;
+        int targetSector=SectorOfTrap(h);
+        if(targetSector!=waterSector){TravelSector(targetSector);RememberSector();}
         ax=h.x;ay=h.y;Press();Release();
     }
     class Hole {
@@ -39,22 +41,26 @@ partial class Game {
     double ReelPace {get{return held&&ShiftHeld?1.65:1;}}
     bool CanDepth{get{return method==0||method==5||method==6||method==7||method==11;}}
     void StartTrip(){
+        ClearRodStations();
         menu=false;overlay=0;paused=false;note="";notice=0;feedCount=5;feedLife=0;
         hour=new[]{10.0,6.0,8.0,11.0}[season];weather=Winter?2:0;wind=1.4;
-        feetX=640;feetY=570;holes.Clear();trapCalm=0;NewSpot();ax=season==0?615:spotX;ay=season==0?536:spotY;
+        feetX=640;feetY=570;ResetSectorTrip();NewSpot();ax=season==0?615:spotX;ay=season==0?536:spotY;
         SetGear(BagAvailable(preferredMethod)?preferredMethod:Sea?9:new[]{0,0,2,6}[season]);state=Play.Ready;held=false;elapsed=0;Save();
     }
     void NewSpot(){spotX=480+rand.Next(536);spotY=389+rand.Next(139);spotTime=38+rand.Next(35);}
     void PassTime(){
         if(menu||state!=Play.Ready||overlay!=0)return;
+        if(HasWetParkedRods()){Tell("Сначала смотайте удочки на F5–F7.");return;}
+        ClearRodStations();
         hour=(hour+3)%24;weather=rand.Next(3);wind=rand.Next(-40,41)/10.0;
         NewSpot();feedLife=0;trapCalm=0;
-        foreach(var h in holes)h.flag=-1;
+        ClearSectorTraps();
         Tell((Hot?"Жара. Ищите рыбу на глубине":DayPart+"  •  "+TimeString+"  •  J — часы клёва")+(Winter?"  •  Жерлицы сняты":""));
     }
     void SetGear(int m){method=m;bait=FoodId(FoodOptions[0]);ApplySavedKit(m);depth=m==5?2.5:m==6||m==7||m==11?12:1.5;}
     void CycleGear(int direction){
         if(state!=Play.Ready||menu)return;
+        if(LoanerRodSelected){Tell("Своя снасть и смена способа ловли — F5.");return;}
         int pos=Options.IndexOf((char)('0'+method));
         SetGear(Options[(pos+Options.Length+direction)%Options.Length]-'0');
     }
@@ -220,6 +226,7 @@ partial class Game {
         }
     }
     void BeginWait(){
+        if(!RodStationCanLand(px,py)){state=Play.Ready;held=false;elapsed=0;return;}
         state=Play.Wait;rodOrigin=handY;wiggle=handLift=0;elapsed=interest=slack=0;actionAge=5;actionScore=0;
         StartBiteWatch();
         castX=px;castY=py;lineLeft=1;
@@ -280,8 +287,8 @@ partial class Game {
         MoveRod(dt);
         hour=(hour+dt/60)%24;feedLife-=dt;spotTime-=dt;
         if(spotTime<=0)NewSpot();
-        trapCalm-=dt;
-        if(Winter)foreach(Hole h in holes)if(h.flag>0)StepTrap(h,dt);
+        TickAllTraps(dt);
+        StepRodStations(dt);
         if(Winter&&(state==Play.Ready||state==Play.Walk)){
             int dx=(keys.Contains(Keys.D)?1:0)-(keys.Contains(Keys.A)?1:0);
             int dy=(keys.Contains(Keys.S)?1:0)-(keys.Contains(Keys.W)?1:0);

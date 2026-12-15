@@ -18,9 +18,9 @@ partial class Game {
     int mx=-1,my=-1;
     float ratio=1,ox,oy;
     void Art(){
-        iceArt=new Bitmap(Resource("hole.png"));
+        iceArt=SceneResource("hole.png");
+        LoadPanoramaArt();
         for(int i=0;i<10;i++){
-            scenes[i]=new Bitmap(Resource(i==0?"lake.png":"scene"+i+".png"));
             fishes[i]=new Bitmap(Resource(i==0?"fish.png":"fish"+i+".png"));
         }
     }
@@ -84,8 +84,7 @@ partial class Game {
         Tile(x,y,w,h,0x081c2e,255,3);int len=(int)((w-4)*Clamp(amount,0,1));if(len>3)Box(x+2,y+2,len,h-4,color);
     }
     void View(int id,int s,int x,int y,int w,int h){
-        Bitmap b=scenes[id];int sw=b.Width/2,sh=b.Height/2;
-        g.DrawImage(b,new Rectangle(x,y,w,h),new Rectangle((s%2)*sw+3,(s/2)*sh+3,sw-6,sh-6),GraphicsUnit.Pixel);
+        DrawBiomePanorama(id,id==place?waterSector:0,s,new Rectangle(x,y,w,h));
     }
     void FishArt(int id,int x,int y,int w){
         Bitmap b=fishes[id/16];int sw=b.Width/4,sh=b.Height/4;
@@ -126,7 +125,7 @@ partial class Game {
         }
         buttons.Clear();
         BeginViewport(gr,scale,x0,y0,dialogBase);
-        if(overlay==1)Journal();if(overlay==2)Help();if(overlay==3)Shop();if(overlay==4)Map();if(overlay==5)Inventory();if(overlay==6)ProfileView();
+        if(overlay==1)Journal();if(overlay==2)Help();if(overlay==3)Shop();if(overlay==4)Map();if(overlay==5)Inventory();if(overlay==6)ProfileView();if(overlay==7)SectorMap();
     }
     void RenderScene(Graphics gr,int width,int height,float scale,int x0,int y0){
         buttons.Clear();
@@ -134,8 +133,8 @@ partial class Game {
         bool mapVisible=!menu&&!CloseIce&&bathymetry;
         int night=menu?0:(int)((1-Daylight(hour))*145);
         // Keep constant night lighting in the scenery. Dawn and dusk remain animated.
-        int scene=CloseIce?44:place*4+season;
-        int id=scene+64*(tint+(menu?4:mapVisible?8:0)+(night==145?16:0));
+        int scene=(place*4+season)*WaterSectorCount+waterSector+(CloseIce?220:0);
+        int id=scene+512*(tint+(menu?4:mapVisible?8:0)+(night==145?16:0));
         int vw=(int)Math.Round(1280*scale),vh=(int)Math.Round(720*scale);
         if(bgId!=id||background==null||background.Width!=width||background.Height!=height){
             if(background!=null)background.Dispose();
@@ -144,7 +143,7 @@ partial class Game {
                 g=tmp;tmp.Clear(C(Ink));
                 tmp.InterpolationMode=InterpolationMode.Bilinear;
                 tmp.PixelOffsetMode=PixelOffsetMode.Half;
-                if(CloseIce)tmp.DrawImage(iceArt,x0,y0,vw,vh);
+                if(CloseIce)DrawWinterClose(place,waterSector,new Rectangle(x0,y0,vw,vh));
                 else View(place,season,x0,y0,vw,vh);
                 if(tint>0)Box(x0,y0,vw,vh,0x263552,tint*23);
                 if(night==145)Box(x0,y0,vw,vh,0x06143c,night);
@@ -221,6 +220,7 @@ partial class Game {
         }
         if(!menu){
             g.SmoothingMode=SmoothingMode.AntiAlias;
+            DrawParkedRods();
             FirstPerson();
             g.SmoothingMode=SmoothingMode.None;
         }

@@ -6,7 +6,7 @@ partial class Game {
     const int GearKinds=12;
     readonly int[] owned=Enumerable.Repeat(1,GearKinds).ToArray(),equipped=new int[GearKinds];
     readonly double[] scarcity=new double[CountFish];
-    static readonly string[] category={"Спиннинги","Поплавочные","Фидеры","Нахлыстовые","Зимние удочки","Морские","Лески","Катушки","Крючки","Балансиры","Зимние блёсны","Ледобуры","Эхолот"};
+    static readonly string[] category={"Спиннинги","Поплавочные","Фидеры","Нахлыстовые","Зимние удочки","Донные и морские","Лески","Катушки","Крючки","Балансиры","Зимние блёсны","Ледобуры","Эхолот"};
     static readonly int[] rodSlot={1,2,0,0,3,1,4,4,4,5,5,4};
     static readonly double[] strengthScale={1.12,.84,1.21,.88,1,1.65,1,1,1.04};
     static readonly double[] ratings={1.8,2.7,3.8,5.1,7.2,9.5,12,16,22,32};

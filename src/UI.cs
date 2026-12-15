@@ -55,6 +55,8 @@ partial class Game {
         Btn(418,y,49,49,"",()=>CycleOpenWater(-1),false,18,"\uE76B");
         Btn(479,y,322,49,places[place],()=>PanelMode(4),false,22,"\uE707");
         Btn(813,y,49,49,"",()=>CycleOpenWater(1),false,18,"\uE76C");
+        Btn(883,y,181,49,"Карта участков",()=>OpenSectorMap(place,false),false,16);
+        Txt(SectorName(place,waterSector),640,444,15,Ice,true);
         for(int j=0;j<4;j++){
             int i=j,x=220+213*j;bool on=i==season;
             if(!on&&Over(x,455,201,97))Outline(x,455,201,97,Light);
@@ -69,8 +71,10 @@ partial class Game {
     }
     void Hud(){
         Card(22,20,311,79);
-        Txt(places[place],39,43,22,Light,false,1,263);
-        Txt(seasons[season]+"   •   "+WeatherName+"   "+Temperature+"°C",39,74,16,Ice);
+        Txt(places[place],39,39,20,Light,false,1,215);
+        Txt(SectorName(place,waterSector),39,64,15,Aqua,false,1,272);
+        Txt(seasons[season]+"   •   "+WeatherName+"   "+Temperature+"°C",39,85,13,Ice);
+        Btn(258,29,59,25,"N Карта",()=>OpenSectorMap(place,false),false,12);
         Btn(345,20,131,48,TimeString,PassTime,false,20,"\uE823");
         Tile(345,74,131,25,Ink,222);Txt(DayPart+"   •   T +3 ч",410,86,13,Ice,true);
         Tile(486,20,240,48,Ink,221);Txt("Ветер "+(wind>=0?"→ ":"← ")+N(Math.Abs(wind))+" м/с",606,43,17,Light,true);
@@ -142,6 +146,7 @@ partial class Game {
             Txt("F    Прикормить точку",153,387,16,Ice,true);
         }
         if(state==Play.Ready||FishingNow&&!IceJig||state==Play.Fight)DragPanel();
+        DrawRodStations();
         Actions();
     }
     void DragPanel(){
@@ -212,7 +217,7 @@ partial class Game {
         if(state==Play.Ready||FishingNow)Btn(830,622,205,54,"F   Прикорм   ×"+feedCount,Feed,false,17);
         Btn(1051,622,182,54,state==Play.Ready?"В меню":"R   Смотать",()=>{if(state==Play.Ready)GoHome();else ResetRod();},false,17);
     }
-    void GoHome(){menu=true;paused=false;held=false;overlay=0;state=Play.Ready;notice=0;Save();}
+    void GoHome(){ClearRodStations();menu=true;paused=false;held=false;overlay=0;state=Play.Ready;notice=0;Save();}
     void PauseScreen(){
         Card(433,176,414,368);
         Txt("Пауза",640,230,34,Gold,true);
@@ -244,6 +249,7 @@ partial class Game {
         if(IceJig&&Near(px,py)!=null)Txt("После улова вы останетесь у этой лунки",640,620,15,Ice,true);
     }
     void DialogBackdrop(){
+        if(overlay==7)return;
         Card(65,49,1150,622,Panel,0x6991a5,255);
         if(overlay==4)for(int i=0;i<10;i++){
             int x=97+219*(i%5),y=158+i/5*224;
@@ -270,7 +276,7 @@ partial class Game {
     }
     void Map(){
         DialogFrame("Выберите водоём");
-        Txt(seasons[season]+"   /   10 мест",1046,94,18,Gold,true);
+        Txt(seasons[season]+"   /   10 водоёмов • 50 участков",974,94,18,Gold,true);
         for(int j=0;j<10;j++){
             int i=j,x=97+219*(j%5),y=158+j/5*224;
             bool opened=WaterOpen(i);
@@ -282,10 +288,10 @@ partial class Game {
             if(place!=i&&Over(x,y,208,206))Outline(x,y,208,206,opened?Light:Gold);
             Txt(places[i],x+11,y+136,19,opened?Light:Ice,false,1,184);
             Txt(waterTips[i],x+11,y+163,14,Ice,false,1,188);
-            Txt(opened?"Видов рыб   "+local[i].Length:"Закрыто до уровня "+waterLevel[i],x+11,y+186,14,opened?Aqua:Gold);
-            Hit(x,y,208,206,()=>{if(TrySelectWater(i))PanelMode(0);});
+            Txt(opened?"5 участков   •   "+local[i].Length+" видов":"Закрыто до уровня "+waterLevel[i],x+11,y+186,14,opened?Aqua:Gold);
+            Hit(x,y,208,206,()=>OpenSectorMap(i,true));
         }
-        Txt(notice>0?note:"Новые водоёмы открываются с уровнем. Сначала выберите место, затем сезон.",640,628,18,notice>0?Gold:Ice,true,1,1050);
+        Txt(notice>0?note:"Выберите водоём, чтобы открыть его большую карту с пятью участками.",640,628,18,notice>0?Gold:Ice,true,1,1050);
     }
 
     int bookPage;

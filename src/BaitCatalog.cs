@@ -8,7 +8,7 @@ partial class Game {
     const string BaitAlphabet="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+,-./@^_~";
     const int BaitFloat=1<<0,BaitFeeder=1<<1,BaitSpin=1<<2,BaitJig=1<<3,BaitFly=1<<4,
         BaitLiveRig=1<<5,BaitMorm=1<<6,BaitTipUp=1<<8,BaitMarineBottom=1<<10;
-    const int BaitBank=BaitFloat|BaitFeeder,BaitSoftMethods=BaitSpin|BaitJig;
+    const int BaitBank=BaitFloat|BaitFeeder|BaitMarineBottom,BaitSoftMethods=BaitSpin|BaitJig;
     sealed class BaitSpec {
         public readonly string Name,Kind;
         public readonly int Base,Land,Sea;
@@ -110,7 +110,7 @@ partial class Game {
 
     static readonly BaitSpec[] baitCatalog=BuildFullBaitCatalog(savedBaitCatalog);
     static readonly string[] foods=Array.ConvertAll(baitCatalog,b=>b.Name);
-    static readonly string[] legacyLandBaits={"0123","0123","76","6","4","5","92","8","5","B","A5","7"};
+    static readonly string[] legacyLandBaits={"0123","0123","76","6","4","5","92","8","5","B","021395","7"};
     static readonly string[] legacySeaBaits={"A","A5","76","A5","A5","A5","A5","A5","A5","B","A5","A5"};
     static readonly string[] landBaits=BuildBaitOptions(false),seaBaits=BuildBaitOptions(true);
 

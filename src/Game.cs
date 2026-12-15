@@ -31,7 +31,7 @@ partial class Game : Form {
         "В жару рыба уходит на глубину. На рассвете и в сумерках обловите отмели.",
         "Щука и окунь гоняют малька. Ищите всплески и ведите блесну с паузами.",
         "Пробурите лёд. Играйте мормышкой у дна или расставьте жерлицы."};
-    static readonly string[] gear={"Поплавок","Фидер","Спиннинг","Джиг","Нахлыст","Живцовая","Мормышка","Балансир","Жерлица","Пилькер","Морская донка","Зимняя блесна"};
+    static readonly string[] gear={"Поплавок","Фидер","Спиннинг","Джиг","Нахлыст","Живцовая","Мормышка","Балансир","Жерлица","Пилькер","Донка","Зимняя блесна"};
     static readonly string[] tips={
         "Колесо меняет спуск. ЛКМ подтягивает оснастку.",
         "Кормушка ляжет на дно. Повторяйте заброс в одно место.",
@@ -43,7 +43,7 @@ partial class Game : Form {
         "ПКМ: взмах. Дайте паузу, затем плавно ведите мышь вверх.",
         "Поставьте до пяти жерлиц. Нажмите на поднятый флажок.",
         "Подбросьте пилькер кнопкой ПКМ. Дайте ему опуститься.",
-        "На дне активнее ловится в прилив.",
+        "Донка работает у дна. Выберите бровку и дождитесь поклёвки.",
         "Плавно поднимайте блесну. Давайте ей осыпаться вниз."};
     static readonly string[] tasks={"Поймайте 3 рыбы","Вытащите хищника","Отпустите 2 рыбы","Поймайте рыбу тяжелее 1 кг","Сделайте 2 улова со дна","Поймайте 1 рыбу на активную приманку"};
     static readonly int[] need={3,1,2,1,2,1};
@@ -72,7 +72,7 @@ partial class Game : Form {
                 legacyLineBackup=false;
             }
             WriteDials();
-            var a=new[]{coins,xp,quest,progress,season,muted?1:0,place}.Concat(upgrades).Concat(counts).Concat(best).Concat(owned).Concat(equipped).Concat(LineProfile());
+            var a=new[]{coins,xp,quest,progress,season,muted?1:0,place}.Concat(upgrades).Concat(counts).Concat(best).Concat(owned).Concat(RodStationSaveGear()).Concat(LineProfile());
             File.WriteAllText(savePath+".tmp",string.Join(" ",a));
             if(!File.Exists(savePath)) File.Move(savePath+".tmp",savePath);
             else{
@@ -88,10 +88,11 @@ partial class Game : Form {
             WriteAnglerStats();
             WriteWaterAccess();
             WriteBaitStock();
+            WriteSectorPreferences();
         }catch(Exception ex){if(test)throw new IOException("save failed",ex);Tell("Не удалось записать прогресс");}
     }
     void LoadProfile(){
-        ReadBaitStock();
+        ReadBaitStock();ReadSectorPreferences();
         if(!File.Exists(savePath))return;
         try{
             string[] raw=File.ReadAllText(savePath).Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
@@ -135,7 +136,7 @@ partial class Game : Form {
             ReadDials();
             FormClosing+=(s,e)=>WriteDials();
         }
-        Catalog();Market();Art();Audio();SelectWater(place);
+        Catalog();Market();Art();Audio();SelectWater(place);waterSector=rememberedSectors[place];
         if(BagAvailable(preferredMethod))SetGear(preferredMethod);
         MouseMove+=(s,e)=>MovePoint(e);
         MouseDown+=(s,e)=>{
@@ -170,6 +171,8 @@ partial class Game : Form {
         if(overlay==5&&BagSearchKey(k))return;
         if(overlay==3&&ShopSearchKey(k))return;
         if(k==Keys.Escape){Back();return;}
+        if(overlay==7&&SectorMapKey(k))return;
+        if(k==Keys.N&&overlay==0){OpenSectorMap(place,false);return;}
         if(paused){if(k==Keys.Space||k==Keys.P)paused=false;return;}
         if(k==Keys.M){ToggleSound();return;}
         if(k==Keys.I){PanelMode(overlay==5?0:5);return;}
@@ -187,6 +190,7 @@ partial class Game : Form {
             if(k==Keys.Enter||k==Keys.Space)TryStartTrip();
             return;
         }
+        if(k>=Keys.F5&&k<=Keys.F7){SelectRodStation(k-Keys.F5);return;}
         if(k==Keys.P&&state!=Play.Result){paused=true;held=false;return;}
         if(k==Keys.Space){if(state==Play.Bite)Twitch();else Press();}
         if(k==Keys.X)Twitch();
@@ -219,6 +223,7 @@ partial class Game : Form {
     void Back(){
         held=false;
         if(paused)paused=false;
+        else if(overlay==7)CloseSectorMap();
         else if(overlay==5&&BagBackToOverview())return;
         else if(overlay==6&&profileReturnOverlay==5)PanelMode(5);
         else if(overlay!=0)PanelMode(0);

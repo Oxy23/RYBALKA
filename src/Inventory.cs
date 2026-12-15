@@ -139,6 +139,7 @@ partial class Game {
         }
     }
     bool BagTake(){
+        if(LoanerRodSelected){bagNote="Снасть базы фиксирована. Для своей оснастки переключитесь на F5.";return false;}
         string reason=BagReason(false);
         if(reason!=""){bagNote=reason;return false;}
         // Seed all other presets *before* changing the live reel/line. Older

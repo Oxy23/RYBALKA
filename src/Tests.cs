@@ -157,6 +157,10 @@ partial class Game{
             using(var newShop=new Game(true))newShop.BaitShopRegressionTests(report);
             using(var diet=new Game(true))diet.BaitPreferenceTests(report);
             using(var rhythm=new Game(true))rhythm.FishRhythmTests(report);
+            using(var terrain=new Game(true))terrain.SectorTerrainTests(report);
+            using(var travel=new Game(true))travel.SectorTravelTests(report);
+            using(var landscapes=new Game(true))landscapes.LandscapeTests(report);
+            using(var rods=new Game(true))rods.MultipleRodTests(report);
             using(var progression=new Game(true))progression.ProgressionTests(report);
             DisplayTests(report);
             TrophyTests(report);

@@ -18,12 +18,12 @@ partial class Game {
     bool TrySelectWater(int i){
         if(i<0||i>=waterLevel.Length)return false;
         if(!WaterOpen(i)){Tell(places[i]+" откроется на уровне "+waterLevel[i]);return false;}
-        SelectWater(i);notice=0;return true;
+        SelectWater(i);waterSector=rememberedSectors[i];notice=0;return true;
     }
     void CycleOpenWater(int direction){
         for(int i=1;i<=waterLevel.Length;i++){
             int next=(place+direction*i+waterLevel.Length*2)%waterLevel.Length;
-            if(WaterOpen(next)){SelectWater(next);notice=0;return;}
+            if(WaterOpen(next)){TrySelectWater(next);return;}
         }
     }
     void TryStartTrip(){
