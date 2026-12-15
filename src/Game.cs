@@ -63,7 +63,8 @@ partial class Game : Form {
     bool ActiveLure {get{return method==2||method==3||method==4||method==6||method==7||method==11||method==9;}}
     void Tell(string s){note=s;notice=3.1;}
     bool legacyLineBackup;
-    void Save(){
+    bool Save(){
+        bool committed=false;
         try{
             Directory.CreateDirectory(Path.GetDirectoryName(savePath));
             if(legacyLineBackup){
@@ -72,7 +73,7 @@ partial class Game : Form {
                 legacyLineBackup=false;
             }
             WriteDials();
-            var a=new[]{coins,xp,quest,progress,season,muted?1:0,place}.Concat(upgrades).Concat(counts).Concat(best).Concat(owned).Concat(RodStationSaveGear()).Concat(LineProfile());
+            var a=new[]{coins,xp,quest,progress,season,muted?1:0,place}.Concat(upgrades).Concat(counts).Concat(best).Concat(owned).Concat(RodStationSaveGear()).Concat(LineProfile()).Concat(NaturalBaitProfile());
             File.WriteAllText(savePath+".tmp",string.Join(" ",a));
             if(!File.Exists(savePath)) File.Move(savePath+".tmp",savePath);
             else{
@@ -84,12 +85,14 @@ partial class Game : Form {
                     }
                 }
             }
+            committed=true;
             WriteKits();
             WriteAnglerStats();
             WriteWaterAccess();
             WriteBaitStock();
             WriteSectorPreferences();
         }catch(Exception ex){if(test)throw new IOException("save failed",ex);Tell("Не удалось записать прогресс");}
+        return committed;
     }
     void LoadProfile(){
         ReadBaitStock();ReadSectorPreferences();
@@ -99,7 +102,7 @@ partial class Game : Form {
             int[] a=raw.Take(LineBaseFields).Select(int.Parse).ToArray();
             if((a.Length!=332&&a.Length!=LineBaseFields)||a[6]>9||a.Any(x=>x<0)||a[4]>3||a.Skip(7).Take(5).Any(x=>x>3))throw new Exception();
             coins=a[0];xp=a[1];quest=a[2];progress=a[3];season=a[4];muted=a[5]==1;
-            place=a[6];Array.Copy(a,7,upgrades,0,5);Array.Copy(a,12,counts,0,160);Array.Copy(a,172,best,0,160); total=counts.Sum();RestoreGear(a);ReadKits();ReadLineSupply(raw);ReadAnglerStats();ReadWaterAccess();
+            place=a[6];Array.Copy(a,7,upgrades,0,5);Array.Copy(a,12,counts,0,160);Array.Copy(a,172,best,0,160); total=counts.Sum();RestoreGear(a);raw=ReadNaturalBaitProfile(raw);ReadKits();ReadLineSupply(raw);ReadAnglerStats();ReadWaterAccess();
             legacyLineBackup=!test&&(raw.Length==332||raw.Length==LineBaseFields);
         }catch{Tell("Запись повреждена. Начата новая игра.");}
     }
@@ -173,6 +176,7 @@ partial class Game : Form {
             return;
         }
         if(overlay==5&&BagSearchKey(k))return;
+        if(overlay==5&&!bagOverview&&AssemblyKey(k))return;
         if(overlay==3&&ShopSearchKey(k))return;
         if(k==Keys.Escape){Back();return;}
         if(overlay==7&&SectorMapKey(k))return;

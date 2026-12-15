@@ -38,7 +38,7 @@ partial class Game {
             px=650;py=495;state=Play.Drill;drilled=.32;heat=.23;held=true;
         }else if(trialIndex==14){
             season=1;SelectWater(0);StartTrip();SetGear(2);TrialFight(2900,16);
-            distance=4.2;held=true;turnIn=2.8;
+            distance=4.2;held=true;turnIn=2.8;weather=2;wind=3;
         }else if(trialIndex==15){
             season=1;SelectWater(0);StartTrip();SetGear(1);
             px=670;py=445;BeginWait();threshold=1e6;

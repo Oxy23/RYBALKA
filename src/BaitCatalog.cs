@@ -11,11 +11,12 @@ partial class Game {
     const int BaitBank=BaitFloat|BaitFeeder|BaitMarineBottom,BaitSoftMethods=BaitSpin|BaitJig;
     sealed class BaitSpec {
         public readonly string Name,Kind;
-        public readonly int Base,Land,Sea;
+        public readonly int Base,Land,Sea,Portions,PackPrice;
         public readonly double Grams;
         public readonly bool Artificial;
-        public BaitSpec(string name,string kind,int baseId,double grams,bool artificial,int land=0,int sea=0){
+        public BaitSpec(string name,string kind,int baseId,double grams,bool artificial,int land=0,int sea=0,int portions=0,int packPrice=0){
             Name=name;Kind=kind;Base=baseId;Grams=grams;Artificial=artificial;Land=land;Sea=sea;
+            Portions=portions;PackPrice=packPrice;
         }
     }
 

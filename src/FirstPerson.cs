@@ -42,6 +42,7 @@ partial class Game {
             return;
         }
         bool fight=state==Play.Fight,onIce=CloseIce;
+        if(fight)FishingWorldModels3D.WarmFish(group[species],species);
         double fx=fight?fishX:onIce?IceHoleViewX:state==Play.Ready||state==Play.Charge?ax:px;
         double fy=fight?fishY+(onIce?IceHoleViewY-481:0):onIce?IceHoleViewY:state==Play.Ready||state==Play.Charge?ay:py;
         WristPose pose=ScenicWrist(onIce,fight);

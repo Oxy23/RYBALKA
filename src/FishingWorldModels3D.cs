@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 
 // Meshes seen in the world, not the illustrated species cards in the journal.
 // +Y points down. The local fish runs snout to tail along X, with a length of 1.
 // The drill is centred at its cutting edge and extends towards -Y.
-internal static class FishingWorldModels3D {
+internal static partial class FishingWorldModels3D {
     const float Tau=6.28318530718f;
     static float Sin(double a){return (float)Math.Sin(a);}
     static float Cos(double a){return (float)Math.Cos(a);}
@@ -20,6 +21,10 @@ internal static class FishingWorldModels3D {
     static SwimmingFish fish;
     static Mesh3[] drill;
     static PlaneCut[] drillCuts;
+    internal static void WarmFish(char family,int seed){
+        if(fish==null||fish.Family!=family||fish.Id!=seed)fish=new SwimmingFish(family,seed);
+        fish.Warm();
+    }
     internal static V3 DrawFish(View3D v,Basis3 origin,char family,int seed,float length,double phase,float strength,float waterY=float.PositiveInfinity){
         if(fish==null||fish.Family!=family||fish.Id!=seed)fish=new SwimmingFish(family,seed);
         var basis=new Basis3(origin.Origin,origin.X*length,origin.Y*length,origin.Z*length);
@@ -52,7 +57,8 @@ internal static class FishingWorldModels3D {
             int capacity=m.Points.Length+2*(m.Triangles.Length/3);
             V3[] points=new V3[capacity];
             V3[] normals=m.Normals==null?null:new V3[capacity];
-            visible=new Mesh3(points,normals,new int[m.Triangles.Length*2],m.Color,m.Shine,m.Pattern);
+            visible=new Mesh3(points,normals,new int[m.Triangles.Length*2],m.Color,m.Shine,m.Pattern,
+                m.VertexColors==null?null:new int[capacity],m.UV==null?null:new PointF[capacity],m.SkinIndex,m.Alpha);
         }
         internal void DrawCatch(View3D v,Basis3 basis,V3 up,float level,float[] ripples){
             for(int i=0;i<height.Length;i++){
@@ -78,6 +84,8 @@ internal static class FishingWorldModels3D {
             if(inside==height.Length)return source;
             source.Points.CopyTo(visible.Points,0);
             if(source.Normals!=null)source.Normals.CopyTo(visible.Normals,0);
+            if(source.VertexColors!=null)source.VertexColors.CopyTo(visible.VertexColors,0);
+            if(source.UV!=null)source.UV.CopyTo(visible.UV,0);
             int next=source.Points.Length,count=0;
             int[] src=source.Triangles,dest=visible.Triangles;
             for(int i=0;i<src.Length;i+=3){
@@ -89,6 +97,11 @@ internal static class FishingWorldModels3D {
                         float t=(plane-height[last])/(height[current]-height[last]);
                         visible.Points[next]=V3.Lerp(a,b,t);
                         if(visible.Normals!=null)visible.Normals[next]=V3.Lerp(source.Normals[last],source.Normals[current],t).Unit;
+                        if(visible.VertexColors!=null)visible.VertexColors[next]=Blend(source.VertexColors[last],source.VertexColors[current],t);
+                        if(visible.UV!=null){
+                            PointF ua=source.UV[last],ub=source.UV[current];
+                            visible.UV[next]=new PointF(ua.X+(ub.X-ua.X)*t,ua.Y+(ub.Y-ua.Y)*t);
+                        }
                         poly[n++]=next++;
                     }
                     if(height[current]<=plane)poly[n++]=current;
@@ -97,7 +110,7 @@ internal static class FishingWorldModels3D {
                 for(int k=2;k<n;k++){dest[count++]=poly[0];dest[count++]=poly[k-1];dest[count++]=poly[k];}
             }
             waterEdge=next;
-            Array.Clear(dest,count,dest.Length-count);
+            visible.ActivePoints=next;visible.ActiveIndices=count;
             return visible;
         }
     }
@@ -165,7 +178,7 @@ internal static class FishingWorldModels3D {
                 Set(Form.Pike,.081f,.055f,0x273c2c,0x70834a,0xeee4bd,0xb67e43);
             else if(family=='j'||id==111||id==146)
                 Set(Form.Catfish,.107f,.118f,0x243732,0x566857,0xdbd6b9,0x4c5d53);
-            else if(family=='m'||id==118||id==151||id==121||id==102)
+            else if(family=='m'||id==117||id==118||id==151||id==121||id==102)
                 Set(Form.Burbot,.085f,.078f,0x39402f,0x7d7546,0xe0d4a0,0x68603c);
             else if(family=='q'||id==154||id==152||id==41)
                 Set(Form.Goby,.096f,.096f,0x443d32,0x86734e,0xd6c5a1,0x8c704a);
@@ -177,7 +190,7 @@ internal static class FishingWorldModels3D {
                 Set(Form.Trout,.103f,.068f,0x29433c,0x9caea1,0xf2e5ce,0xbd7961);
             else if(family=='n')
                 Set(Form.Grayling,.11f,.062f,0x29494d,0x94b2b3,0xe4ddca,0x965e54);
-            else if(family=='d'||family=='b'||id==143||id==137)
+            else if((family=='d'&&(id<89||id>92))||family=='b'||id==143||id==137)
                 Set(Form.Deep,id==3||id==143?.197f:.167f,.063f,0x514b36,0xc3a96d,0xe9dcad,0x787462);
             else if(family=='h'||family=='k'||family=='r')
                 Set(Form.Carp,.159f,.101f,0x493c27,0xd2994c,0xf4deaa,0xac542e);
@@ -190,313 +203,18 @@ internal static class FishingWorldModels3D {
             if(id==32||id==17||id==18||id==35||id==36){back=0x465851;flank=0xb9c5b5;belly=0xe7e6d9;fin=0x6a7c7c;}
             if(id==120||id==159){back=0x842f22;flank=0xec874d;belly=0xffdb9c;fin=0xbe4931;}
             if(id==10){back=0x293d25;flank=0x81843b;fin=0x6c572e;}
-            h*=.964f+.012f*(id%7);
-            w*=.97f+.015f*(id%5);
-        }
-    }
-
-    sealed class SwimmingFish {
-        internal readonly char Family;
-        internal readonly int Id;
-        readonly Anatomy a;
-        readonly Form type;
-        readonly Mesh3[] rest,posed;
-        readonly PlaneCut[] waterCut;
-        readonly float[] ripples=new float[Bones+1];
-        const int Bones=32;
-        readonly Basis3[] spine=new Basis3[Bones+1];
-        // Nonuniform cross sections place additional rings on the head and tail stock.
-        static readonly float[] station={0,.032f,.070f,.113f,.16f,.219f,.29f,.37f,.46f,.55f,.644f,.716f,.768f,.813f,.84f};
-        static readonly float[] height={.124f,.285f,.434f,.58f,.72f,.85f,.96f,1,.98f,.90f,.718f,.489f,.34f,.275f,.27f};
-        static readonly float[] width={.144f,.367f,.554f,.716f,.856f,.96f,1,.988f,.917f,.775f,.56f,.385f,.265f,.21f,.164f};
-        readonly V3[] ring=new V3[station.Length]; // half height, vertical centre, half width
-        readonly float bodyEnd;
-        internal SwimmingFish(char family,int id){
-            Id=id;Family=family;a=new Anatomy(family,id);type=a.type;
-            bodyEnd=type==Form.Eel?.98f:type==Form.Ray?.68f:type==Form.Burbot||type==Form.Catfish?.881f:.84f;
-            for(int i=0;i<ring.Length;i++)ring[i]=Section(i);
-            var parts=new Parts();
-            Skin(parts);
-            Fins(parts);
-            Markings(parts);
-            rest=parts.Bake();
-            posed=new Mesh3[rest.Length];waterCut=new PlaneCut[rest.Length];
-            for(int i=0;i<rest.Length;i++){
-                var m=rest[i];
-                posed[i]=new Mesh3(new V3[m.Points.Length],m.Normals==null?null:new V3[m.Normals.Length],
-                                   m.Triangles,m.Color,m.Shine,m.Pattern);
-                waterCut[i]=new PlaneCut(posed[i]);
-            }
-        }
-
-        V3 Section(int i){
-            float h=height[i],w=width[i],x=station[i],y=0;
-            switch(type){
-                case Form.Deep:case Form.Carp:
-                    y=a.h*(.165f-.29f*h);break;
-                case Form.Pike:case Form.Sturgeon:
-                    if(i<6){h*=.47f+.12f*Math.Max(0,i-1);w*=1.08f;}
-                    y=.0075f*(1-h);break;
-                case Form.Catfish:case Form.Goby:case Form.Burbot:
-                    h=(float)Math.Sqrt(h)*(1.08f-.36f*x);
-                    w=(float)Math.Sqrt(w)*Math.Max(.25f,1.24f-1.15f*x);break;
-                case Form.Flat:case Form.Ray:
-                    h*=1.1f-.42f*Math.Max(0,x-.36f);break;
-                case Form.Eel:
-                    h=w=(float)Math.Pow(Math.Sin(.13+x*3.47),.42);
-                    if(i==ring.Length-1)h=w=.12f;break;
-            }
-            return new V3(a.h*h,y,a.w*w);
-        }
-        float X(int i){return station[i]*bodyEnd/.84f;}
-        V3 Radius(float x){
-            int i=1;
-            while(i<ring.Length-1&&X(i)<x)i++;
-            return V3.Lerp(ring[i-1],ring[i],Math.Min(1,Math.Max(0,(x-X(i-1))/(X(i)-X(i-1)))));
-        }
-        // angle zero is dorsal; 90 degrees points laterally towards the flank.
-        V3 On(float x,float angle,int side,float lift=0){
-            var r=Radius(x);float t=angle*Tau/360;
-            return new V3(x,r.Y-r.X*Cos(t),side*(r.Z*Sin(t)+lift));
-        }
-        int SkinVertex(Surface m,int i,int j,int side){
-            float x=X(i),angle=j*30;
-            V3 along=On(X(Math.Min(ring.Length-1,i+1)),angle,side)-On(X(Math.Max(0,i-1)),angle,side);
-            V3 around=On(x,angle+1,side)-On(x,angle-1,side);
-            return m.Vertex(On(x,angle,side),V3.Cross(along,around).Unit*side);
-        }
-        void Skin(Parts parts){
-            int[] colors={a.back,Blend(a.back,a.flank,.5f),a.flank,Blend(a.flank,a.belly,.32f),a.belly,a.belly};
-            if(type==Form.Trout)colors[3]=Blend(0xe5847b,a.flank,Id==8?.19f:.69f);
-            for(int j=0;j<6;j++){
-                Surface m=parts.Add(colors[j],j<4?.27f:.15f,4);
-                for(int s=-1;s<=1;s+=2){
-                    int lastA=SkinVertex(m,0,j,s),lastB=SkinVertex(m,0,j+1,s);
-                    for(int i=1;i<ring.Length;i++){
-                        int nextA=SkinVertex(m,i,j,s),nextB=SkinVertex(m,i,j+1,s);
-                        m.Quad(lastA,nextA,nextB,lastB);lastA=nextA;lastB=nextB;
-                    }
-                }
-            }
-            var lips=parts.Add(Blend(a.back,a.fin,.46f));
-            for(int s=-1;s<=1;s+=2)for(int j=0;j<6;j++){
-                lips.Tri(new V3(0,ring[0].Y,0),On(0,30*j,s),On(0,30*j+30,s));
-                lips.Tri(new V3(bodyEnd,ring[ring.Length-1].Y,0),On(bodyEnd,30*j,s),On(bodyEnd,30*j+30,s));
-            }
-        }
-
-        // Continuous, forked caudal membrane with a different planform for
-        // rounded tails, deeply forked pelagic tails and the longer upper lobe.
-        void Tail(Surface fin,Surface shade){
-            float root=bodyEnd-.035f;
-            bool rounded=type==Form.Catfish||type==Form.Goby||type==Form.Burbot||type==Form.Eel||type==Form.Flat;
-            bool swept=type==Form.Shark||type==Form.Sturgeon;
-            float span=type==Form.Eel?.026f:type==Form.Ray?.009f:rounded?.086f:type==Form.Ocean?.169f:.132f;
-            V3 prev=new V3(),last=new V3();
-            for(int i=-8;i<=8;i++){
-                float u=i/8f,t=Math.Abs(u);
-                float edge=rounded?1-.055f*t*t:1-(type==Form.Ocean?.127f:.086f)*(1-t)-.009f*t*t;
-                if(swept&&u>0)edge-=.061f*u;
-                if(type==Form.Ray)edge=1-.036f*t;
-                var start=new V3(root+.016f*t,a.h*.205f*u,0);
-                var end=new V3(edge,span*u*(swept&&u<0?1.32f:1),.012f*(1-t*t));
-                if(i>-8)(i%3==0?shade:fin).Quad(prev,start,end,last);
-                prev=start;last=end;
-            }
-        }
-        void Ridge(Surface fin,Surface ray,float left,float right,float height,int count,bool spike=false){
-            V3 prev=new V3(),last=new V3();
-            for(int i=0;i<=count;i++){
-                float t=(float)i/count,x=left+(right-left)*t;
-                var r=Radius(x);
-                float rim=r.Y-Math.Sign(height)*r.X;
-                float arch=spike?(i%2==0?.72f:1)*(1-.42f*t):Sin(t*2.7+.23)*.59f+.38f;
-                if(i==0||i==count)arch=.08f;
-                float sail=Math.Min(.071f,Math.Abs(height)*.72f);
-                V3 start=new V3(x,rim+.006f*Math.Sign(height),0);
-                V3 end=new V3(x+sail*arch,rim-height*arch,.009f*Sin(t*3));
-                if(i!=0)(i%3==0?ray:fin).Quad(prev,start,end,last);
-                prev=start;last=end;
-            }
-        }
-        void Fins(Parts parts){
-            var fin=parts.Add(a.fin,.17f);
-            var ray=parts.Add(Blend(a.fin,a.back,.40f),.12f);
-            var dorsal=parts.Add(Blend(a.back,a.flank,.47f),.11f);
-            var crest=parts.Add(Blend(a.back,a.flank,.14f));
-            Tail(fin,ray);
-            switch(type){
-                case Form.Pike:case Form.Sturgeon:
-                    Ridge(dorsal,ray,.59f,.78f,.081f,8);break;
-                case Form.Perch:case Form.Zander:case Form.Goby:
-                    Ridge(dorsal,crest,.204f,.506f,.124f,15,true);
-                    Ridge(dorsal,crest,.508f,.704f,.063f,9);break;
-                case Form.Cod:
-                    Ridge(dorsal,crest,.214f,.392f,.084f,7);
-                    Ridge(dorsal,crest,.397f,.577f,.07f,7);
-                    Ridge(dorsal,crest,.58f,.748f,.056f,6);break;
-                case Form.Grayling:
-                    Ridge(dorsal,ray,.197f,.624f,.155f,14);break;
-                case Form.Trout:
-                    Ridge(dorsal,crest,.326f,.501f,.095f,8);
-                    Ridge(dorsal,crest,.663f,.735f,.025f,5);break;
-                case Form.Eel:case Form.Flat:case Form.Burbot:
-                    Ridge(dorsal,ray,type==Form.Flat?.11f:.26f,bodyEnd-.036f,.036f,17);break;
-                case Form.Catfish:Ridge(dorsal,crest,.246f,.34f,.06f,6);break;
-                case Form.Ray:break;
-                default:
-                    Ridge(dorsal,crest,type==Form.Carp?.25f:.31f,type==Form.Carp?.69f:.517f,type==Form.Shark?.163f:.101f,9);break;
-            }
-            if(type==Form.Ray||type==Form.Flat||type==Form.Eel||type==Form.Catfish||type==Form.Burbot){
-                if(type!=Form.Ray)Ridge(fin,ray,type==Form.Flat?.16f:.365f,bodyEnd-.016f,-.041f,15);
-            }else Ridge(fin,ray,type==Form.Deep?.47f:.593f,.758f,-.061f,8);
-            for(int side=-1;side<=1;side+=2){
-                if(type==Form.Ray){
-                    V3 wing=new V3(.39f,side*.389f,0);
-                    for(int i=0;i<10;i++)fin.Tri(On(.08f+i*.054f,side<0?0:180,1),On(.134f+i*.054f,side<0?0:180,1),wing);
-                    continue;
-                }
-                float x=(type==Form.Pike?.281f:type==Form.Eel?.109f:.223f);
-                V3 b=On(x,98,side);
-                V3 tip=b+new V3(.143f,.081f,side*(type==Form.Shark?.19f:.05f));
-                V3 mid=b+new V3(.121f,.033f,side*.054f);
-                V3 low=On(x+.036f,126,side);
-                fin.Quad(b,mid,tip,low);
-                ray.Tri(b,mid,b+new V3(.091f,.011f,side*.038f));
-                if(type!=Form.Eel&&type!=Form.Flat&&type!=Form.Catfish){
-                    V3 start=On(.383f,153,side);
-                    fin.Tri(start,On(.482f,171,side),start+new V3(.108f,.08f,.041f*side));
-                }
-            }
-        }
-
-        void Eye(Surface iris,Surface pupil,Surface glint,int side,float x,float angle,float radius){
-            V3 centre=On(x,angle,side,.007f);
-            V3 axis=new V3(0,0,side);
-            V3 outer=new V3(),inner=new V3();
-            for(int i=0;i<=10;i++){
-                V3 radial=new V3(Cos(i*Tau/10),Sin(i*Tau/10),0)*radius;
-                V3 edge=centre+radial;
-                V3 shade=centre+radial*.615f+axis*.003f;
-                if(i>0){
-                    iris.Quad(outer,edge,shade,inner);
-                    pupil.Tri(inner,shade,centre+axis*.005f);
-                }
-                outer=edge;inner=shade;
-            }
-            V3 p=centre+axis*.007f;
-            glint.Tri(p+new V3(-radius*.53f,-radius*.34f,0),p+new V3(-radius*.19f,-radius*.58f,0),p);
-        }
-        void Markings(Parts parts){
-            var black=parts.Add(0x101b19);
-            var gold=parts.Add(type==Form.Silver?0xe19036:0xf7d882,.27f);
-            var silver=parts.Add(0xfafbe7,.30f);
-            var dark=parts.Add(Blend(a.back,0x151b15,.30f));
-            var spot=parts.Add(type==Form.Pike?0xd8d17e:type==Form.Flat?0xc37840:Blend(a.back,a.belly,.70f),.14f);
-            bool barbels=type==Form.Catfish||type==Form.Carp||type==Form.Burbot||type==Form.Sturgeon;
-            for(int s=-1;s<=1;s+=2){
-                float ex=type==Form.Pike?.173f:type==Form.Eel?.066f:.113f;
-                float r=type==Form.Eel?.011f:type==Form.Catfish||type==Form.Pike?.017f:.024f;
-                if(type==Form.Flat){
-                    if(s<0){Eye(gold,black,silver,s,.109f,73,.017f);Eye(gold,black,silver,s,.129f,95,.017f);}
-                }else Eye(gold,black,silver,s,ex,65,r);
-                for(int j=0;j<5;j++){
-                    float t=j/5f,u=(j+1)/5f;
-                    float x=ex+.057f+.036f*Sin(t*3),next=ex+.057f+.036f*Sin(u*3);
-                    dark.Quad(On(x,43+96*t,s,.002f),On(x+.007f,43+96*t,s,.002f),
-                              On(next+.007f,43+96*u,s,.002f),On(next,43+96*u,s,.002f));
-                }
-                float jaw=type==Form.Pike?.16f:type==Form.Catfish?.115f:.075f;
-                for(int j=0;j<3;j++){
-                    float x=j*jaw/3,n=(j+1)*jaw/3;
-                    dark.Quad(On(x,91+j*7,s,.002f),On(x,99+j*7,s,.002f),On(n,106+j*7,s,.002f),On(n,98+j*7,s,.002f));
-                }
-                if(type==Form.Perch||type==Form.Zander||type==Form.Ocean){
-                    int bands=type==Form.Ocean?11:type==Form.Zander?8:6;
-                    for(int i=0;i<bands;i++){
-                        float x=.254f+i*.484f/bands;
-                        float width=(.31f+.086f*Cos(3*i))*.484f/bands;
-                        float reach=(type==Form.Perch?113:type==Form.Zander?92:69)-11*Cos(i*3);
-                        for(int j=0;j<4;j++){
-                            float t=j*.25f,u=t+.25f;
-                            float x0=x+.017f*Sin(4*t+i),x1=x+.017f*Sin(4*u+i);
-                            dark.Quad(On(x0,reach*t,s,.002f),On(x0+width*(1-.83f*t),reach*t,s,.002f),
-                                      On(x1+width*(1-.83f*u),reach*u,s,.002f),On(x1,reach*u,s,.002f));
-                        }
-                    }
-                }
-                if(type==Form.Pike||type==Form.Trout||type==Form.Burbot||type==Form.Flat||type==Form.Cod){
-                    for(int j=0;j<26;j++){
-                        float x=.238f+(j%9)*.055f+.017f*Sin(j*2.6);
-                        float angle=33+32*(j/9)+11*Cos(j*1.72);
-                        float d=type==Form.Pike?.016f:.009f;
-                        var mark=type==Form.Pike||type==Form.Flat||j%4==0?spot:dark;
-                        mark.Quad(On(x-d,angle,s,.003f),On(x,angle-6,s,.003f),On(x+d,angle,s,.003f),On(x,angle+6,s,.003f));
-                    }
-                }
-                if(type==Form.Sturgeon)for(int j=0;j<14;j++){
-                    float x=.244f+.038f*j;
-                    spot.Tri(On(x-.019f,82,s,.003f),On(x,73,s,.008f),On(x+.013f,88,s,.002f));
-                }
-                if(barbels){
-                    int count=type==Form.Catfish?3:1;
-                    for(int k=0;k<count;k++){
-                        V3 start=On(.044f,105+22*k,s);
-                        float reach=type==Form.Catfish?(k==0?.291f:.147f):.072f;
-                        V3 prev=start;
-                        for(int j=1;j<=6;j++){
-                            float t=j/6f;
-                            V3 tip=start+new V3(reach*(t*t*1.3f-.44f*t),(.055f+.033f*k)*t*t-.022f*Sin(t*4),
-                                                s*reach*(.42f+.08f*k)*Sin(2*t));
-                            dark.Quad(prev,prev+new V3(0,.01f*(1.1f-t),0),tip+new V3(0,.01f*(1.04f-t),0),tip);
-                            prev=tip;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Integrate unit tangents instead of translating a rigid cutout. The
-        // tail wave travels away from the jaw; every fin and eye shares its
-        // socket with the skin. A change in the fight load varies the stroke.
-        internal V3 Draw(View3D v,Basis3 basis,double phase,float strength,float waterY){
-            float energy=.275f+.725f*strength;
-            float wave=type==Form.Eel?9.8f:5.7f;
-            V3 at=new V3(-.5f,-.024f*energy*Sin(phase*.56),0);
-            V3 previous=new V3();
-            for(int i=0;i<=Bones;i++){
-                float s=i/(float)Bones;
-                double cycle=phase-s*wave;
-                float yaw=energy*(.074f+(type==Form.Eel?1.12f*s:.98f*s*s))*Sin(cycle);
-                float pitch=energy*(.073f+.16f*s*s)*Sin(cycle+.84);
-                float roll=.18f+energy*.37f*Cos(phase*.64-s*1.63);
-                float c=Cos(yaw),d=Sin(yaw),q=Cos(pitch),p=Sin(pitch);
-                V3 axis=new V3(c*q,p,d*q),lateral=new V3(-d,0,c);
-                V3 down=V3.Cross(lateral,axis);
-                if(i!=0)at+=(previous+axis)*(.5f/Bones);
-                float b=Cos(roll),f=Sin(roll);
-                spine[i]=new Basis3(at-axis*s,axis,down*b+lateral*f,lateral*b-down*f);
-                ripples[i]=basis.Y.Y*(.006f*Sin(29*s+phase*.91)+.004f*Sin(19*s-phase*.62));
-                previous=axis;
-            }
-            V3 jaw=spine[0].Point(new V3(0,ring[0].Y,0));
-            bool immersed=!float.IsInfinity(waterY);
-            // Express the camera-space surface in local coordinates; allow a
-            // small tilt to match the downward sight line over the ice hole.
-            float tilt=immersed?.65f*waterY/Math.Max(.075f,basis.Origin.Z):0;
-            V3 up=new V3(basis.X.Y-tilt*basis.X.Z,basis.Y.Y-tilt*basis.Y.Z,basis.Z.Y-tilt*basis.Z.Z);
-            float level=Math.Max(waterY-basis.Origin.Y,V3.Dot(up,jaw)+.015f*basis.Y.Y);
-            for(int i=0;i<rest.Length;i++){
-                var from=rest[i];var to=posed[i];
-                for(int j=0;j<from.Points.Length;j++){
-                    V3 p=from.Points[j];
-                    Basis3 bone=spine[Math.Max(0,Math.Min(Bones,(int)(p.X*Bones+.5f)))];
-                    to.Points[j]=bone.Point(p);
-                    if(from.Normals!=null)to.Normals[j]=bone.Direction(from.Normals[j]);
-                }
-                if(immersed)waterCut[i].DrawCatch(v,basis,up,level,ripples);else v.Draw(to,basis);
-            }
-            return basis.Point(jaw);
+            // Representative colour and morphology, not a player-level
+            // palette. The live texture can still contribute its fine detail.
+            if(id==4){back=0x303a32;flank=0xa3a27d;belly=0xcfc2a5;fin=0xc75b37;}
+            if(id==5){back=0x373f31;flank=0x867f5e;belly=0xd2c6af;fin=0x8f6c4a;}
+            if(id==6){back=0x283831;flank=0xa4a897;belly=0xd8d3c3;fin=0x7d826e;}
+            if(id==3){back=0x534a3b;flank=0x9d8668;belly=0xc9b69e;fin=0x746150;}
+            if(id==101){back=0x344c47;flank=0x889789;belly=0xe6e1ba;fin=0x9a8b61;}
+            if(id==146){h*=.84f;w*=1.47f;back=0x443329;flank=0x8c7957;belly=0xe1d1b3;}
+            if(id==19||id==132||id==155)h*=.72f;
+            if(id==140){h*=1.15f;w*=1.26f;}
+            h*=.961f+.078f*((id*221)%163)/162f;
+            w*=.955f+.086f*((id*117)%163)/162f;
         }
     }
 

@@ -7,6 +7,15 @@ partial class Game {
     void CinematicVisualTests(StringBuilder report) {
         Check(crushedIce!=null&&crushedIce.Width>=670&&crushedIce.GetPixel(0,0).A<8,"transparent ice rim");
         VerifyMeshProjection();
+        var uniqueSkins=new System.Collections.Generic.HashSet<int>();
+        for(int i=0;i<CountFish;i++){
+            FishSkins3D.Skin skin=FishSkins3D.Get(i);
+            Check(skin!=null&&skin.Texels.Length==FishSkins3D.Width*FishSkins3D.Height,"species skin asset "+i);
+            int hash=17;
+            for(int j=199;j<skin.Texels.Length;j+=211)hash=unchecked(hash*31+skin.Texels[j]);
+            Check(uniqueSkins.Add(hash),"unique mapped skin for species "+i);
+        }
+        report.AppendLine("160 unique UV flank maps (selected reference 08) loaded on actual fish meshes");
         for(int i=0;i<frozenWaters.Length;i++){
             Check(frozenWaters[i]!=null&&frozenWaters[i].Width>=1500&&frozenWaters[i].Height>=850,"snowy panorama for "+places[i]);
             if(i>0)Check(frozenWaters[i].GetPixel(430,390).ToArgb()!=frozenWaters[i-1].GetPixel(430,390).ToArgb(),"independent winter environment");

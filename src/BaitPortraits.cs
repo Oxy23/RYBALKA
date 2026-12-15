@@ -444,22 +444,9 @@ partial class Game {
         }
         BPEye(f,-l*.76,-r*.13,7.2);
     }
-    void BPWorm(BaitForm f){
-        double span=43+f.V(1)*20,curl=9+f.V(2)*24,tail=(f.V(3)-.57)*33,tilt=(f.V(4)-.45)*24;
-        int n=18+f.N(5,14);
-        double prevX=0,prevY=0;
-        for(int j=0;j<=n;j++){
-            double t=j/(double)n;
-            double x=(2*t-1)*span+Math.Sin(t*4.9+f.V(6)*2)*7;
-            double y=Math.Sin(t*(4.8+f.V(7)*6.8)+f.V(8)*3.1)*curl*(.43+.58*t)+tilt*t+tail*(1-t);
-            double thick=1.4+(4.2+f.V(9)*5.5)*Math.Pow(Math.Sin(Math.PI*t),.47);
-            if(j>0)BPLine(prevX,prevY,x,y,BPMix(f.Body,0x72332b,.50),thick*1.9);
-            BPOval(x,y,thick*2.15,thick*1.67,j%2==0?BPMix(f.Body,0xa75239,.49):BPMix(f.Mark,0x8e5446,.67));
-            if(!f.Mono&&j>0&&j<n)BPOval(x-1,y-thick*.24,thick*.58,thick*.37,0xf5c4a4,146);
-            prevX=x;prevY=y;
-        }
-    }
     void BPLarva(BaitForm f,string name){
+        if(BaitBase(f.Id)==9){BPBloodworm(f);return;}
+        if(name.Contains("опарыш")||name=="кастер"||name=="мучной червь"){BPMaggot(f,name);return;}
         int n=9+f.N(1,8);
         double l=35+f.V(2)*16,h=10+f.V(3)*8,arch=11+f.V(4)*23;
         bool blood=name.Contains("мотыл"),caddis=name.Contains("ручейн")||name.Contains("мучной");
@@ -469,6 +456,7 @@ partial class Game {
         for(int i=0;i<n;i++){
             double t=i/(double)(n-1),x=(t-.5)*2*l,y=Math.Sin((t+f.V(5)*.24)*Math.PI*1.43)*arch-arch*.49;
             double a=h*(.41+.56*Math.Sin(t*Math.PI*.85));
+            if(i>0)BPLine(head.X,head.Y,x,y,BPMix(coat,0x231e21,.25),a*.82);
             BPOval(x,y,14+5*f.V(20+i),a*1.38,BPMix(coat,0x231e21,.25));
             BPOval(x,y-1,12+5*f.V(20+i),a*1.20,coat);
             if(!f.Mono)BPOval(x-1,y-a*.18,5.1,a*.32,BPMix(coat,0xffedc9,.58),200);
@@ -537,6 +525,7 @@ partial class Game {
         }
     }
     void BPMarine(BaitForm f,string name){
+        if(BPMarineNatural(f,name))return;
         if(name.Contains("кревет")||name.Contains("крыл")){
             double l=25+f.V(2)*12,h=10+f.V(3)*8,stretch=9+f.V(1)*17;
             int count=7+f.N(4,4);

@@ -168,7 +168,46 @@ partial class Game {
             new BaitSpec("Морской пескожил","Морские наживки",10,1.3,false,0,BaitFloat|BaitMarineBottom),
             new BaitSpec("Мясо мидии","Морские наживки",10,1.8,false,0,BaitFloat|BaitMarineBottom),
             new BaitSpec("Кусочек скумбрии","Морские наживки",10,8.9,false,0,BaitMarineBottom),
-            new BaitSpec("Хвост креветки","Морские наживки",10,3.2,false,0,BaitFloat|BaitMarineBottom)
+            new BaitSpec("Хвост креветки","Морские наживки",10,3.2,false,0,BaitFloat|BaitMarineBottom),
+
+            // Append-only: the first 223 IDs and all 62 unlimited natural baits
+            // keep their old save semantics. Grams = one hook portion; the last
+            // two columns are portions per pack and the price of the whole pack.
+            new BaitSpec("Тигровый червь","Черви",0,.28,false,BaitBank|BaitMorm,0,20,6),
+            new BaitSpec("Белый земляной червь","Черви",0,.52,false,BaitBank,0,15,5),
+            new BaitSpec("Калифорнийский червь","Черви",0,.35,false,BaitBank|BaitMorm,0,18,7),
+            new BaitSpec("Зелёный червь","Черви",0,.83,false,BaitBank,0,12,8),
+            new BaitSpec("Канадский выползок","Черви",0,3.10,false,BaitBank,0,6,11),
+            new BaitSpec("Пучок подлистников","Черви",0,1.42,false,BaitBank,0,8,9),
+
+            new BaitSpec("Опарыш пинка","Личинки",2,.052,false,BaitBank|BaitMorm,0,30,4),
+            new BaitSpec("Крупный опарыш","Личинки",2,.15,false,BaitBank|BaitMorm,0,24,6),
+            new BaitSpec("Кастер","Личинки",2,.11,false,BaitBank,0,20,5),
+            new BaitSpec("Мотыль лиманный","Личинки",9,.021,false,BaitBank|BaitMorm,0,35,6),
+            new BaitSpec("Мотыль речной","Личинки",9,.037,false,BaitBank|BaitMorm,0,25,7),
+            new BaitSpec("Мучной червь","Личинки",2,.20,false,BaitBank|BaitMorm,0,15,8),
+
+            new BaitSpec("Усатый жук","Насекомые",4,.69,false,BaitFloat|BaitFly,0,8,7),
+            new BaitSpec("Зелёный кузнечик","Насекомые",4,.45,false,BaitFloat|BaitFly,0,10,5),
+            new BaitSpec("Голубая стрекоза","Насекомые",4,.21,false,BaitFloat|BaitFly,0,8,7),
+            new BaitSpec("Белая подёнка","Насекомые",4,.042,false,BaitFloat|BaitFly,0,20,6),
+            new BaitSpec("Июньский жук","Насекомые",4,.57,false,BaitFloat|BaitFly,0,8,8),
+            new BaitSpec("Серый кузнечик","Насекомые",4,.62,false,BaitFloat|BaitFly,0,10,6),
+
+            new BaitSpec("Сладкая кукуруза","Растительные",1,.41,false,BaitBank,0,25,4),
+            new BaitSpec("Горох с чесноком","Растительные",1,.54,false,BaitBank,0,20,5),
+            new BaitSpec("Ванильное тесто","Растительные",3,.49,false,BaitBank,0,20,4),
+            new BaitSpec("Перловка с мёдом","Растительные",1,.13,false,BaitBank,0,30,5),
+            new BaitSpec("Ржаной хлеб","Растительные",3,.34,false,BaitBank,0,20,3),
+            new BaitSpec("Зёрна конопли","Растительные",1,.062,false,BaitBank,0,30,6),
+
+            new BaitSpec("Живец-уклейка","Живцы",5,6.1,false,BaitLiveRig|BaitTipUp|BaitMarineBottom,0,6,9),
+            new BaitSpec("Малёк окуня","Живцы",5,12.5,false,BaitLiveRig|BaitTipUp|BaitMarineBottom,0,5,11),
+            new BaitSpec("Ёрш-живец","Живцы",5,20.7,false,BaitLiveRig|BaitTipUp|BaitMarineBottom,0,4,12),
+
+            new BaitSpec("Северная креветка","Морские наживки",10,4.2,false,0,BaitFloat|BaitMarineBottom,10,8),
+            new BaitSpec("Щупальце кальмара","Морские наживки",10,5.1,false,0,BaitMarineBottom,8,10),
+            new BaitSpec("Полоска сайры","Морские наживки",10,7.6,false,0,BaitMarineBottom,8,9)
         };
     }
 

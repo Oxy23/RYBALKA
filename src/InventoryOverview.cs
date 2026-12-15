@@ -100,7 +100,7 @@ partial class Game {
                 int limit=s==BagFood?foods.Length:ShopLimit(s);
                 for(int id=0;id<limit;id++){
                     if(s==BagFood&&BagFoodGroup(id)!=i)continue;
-                    bool have=s==BagFood?OwnsBait(id)&&BaitPresentInWater(id):Owns(s,id);
+                    bool have=s==BagFood?OwnsBait(id)&&(IsNaturalPack(id)||BaitPresentInWater(id)):Owns(s,id);
                     if(!have)continue;
                     if(search){
                         string label=BagName(s,id)+(s==BagFood?" "+BaitClass(id):(" "+category[s]))+" "+bagGroupNames[i];
@@ -109,7 +109,8 @@ partial class Game {
                     items.Add(new BagEntry(s,id));
                 }
             }
-            groups[i]=items.ToArray();
+            // New packs stay near the top; all legacy items retain their order.
+            groups[i]=i==6?items.OrderByDescending(entry=>IsNaturalPack(entry.id)).ToArray():items.ToArray();
         }
         return groups;
     }
@@ -232,7 +233,12 @@ partial class Game {
             Box(x+7,y+BagRefCardH-5,span,2,BagRefLine);
             if(w>0)Box(x+7,y+BagRefCardH-5,w,2,BagRefActive);
         }
-        Hit(x,top,BagRefCardW,bottom-top,()=>BagOpenEntry(slot,id));
+        // Paid packs from another water are still owned. Show the real stock
+        // and the required water, but never offer an incompatible hook.
+        if(slot==BagFood&&IsNaturalPack(id)&&!BaitPresentInWater(id)){
+            FieldPanel(x+5,y+72,BagRefCardW-10,20,FieldInk,227,5);
+            Txt(Sea?"Пресная вода":"Только море",x+BagRefCardW/2,y+81,11,StoreLocked,true,0,BagRefCardW-13);
+        }else Hit(x,top,BagRefCardW,bottom-top,()=>BagOpenEntry(slot,id));
     }
     static string BagCardName(string name,int slot,ref string group){
         // Keep the lure kind in the category line and its quoted name below.
@@ -286,7 +292,7 @@ partial class Game {
         else if(s==12)BagCardFact("Режим","Подо льдом",x,y+134);
         else{
             if(BaitWeight(id)>0)BagCardFact("Масса",BaitWeightText(id),x,y+121);
-            BagCardFact("Запас",BaitIsArtificial(id)?"Без износа":"∞",x,y+134);
+            BagCardFact("Запас",BaitStockText(id),x,y+134);
         }
     }
     void BagCardFact(string label,string value,int x,int y){

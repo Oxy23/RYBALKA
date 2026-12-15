@@ -8,9 +8,10 @@ partial class Game {
     readonly HashSet<int> catalogBaitOwned=new HashSet<int>();
     bool baitStockChanged;
     bool OwnsBait(int id){
-        return ValidBait(id)&&(id<FreeLegacyBaits||!BaitIsArtificial(id)||catalogBaitOwned.Contains(id));
+        return ValidBait(id)&&(id<FreeLegacyBaits||(BaitIsArtificial(id)?catalogBaitOwned.Contains(id):!IsNaturalPack(id)||naturalStock[id]>0));
     }
     int CatalogBaitPrice(int id){
+        if(IsNaturalPack(id))return baitCatalog[id].PackPrice;
         if(!ValidBait(id)||!BaitIsArtificial(id))return 0;
         double basePrice;
         switch(BaitClass(id)){
@@ -37,6 +38,7 @@ partial class Game {
     }
     void ReadBaitStock(){
         catalogBaitOwned.Clear();baitStockChanged=false;
+        Array.Clear(naturalStock,0,naturalStock.Length);
         try{
             string path=savePath+".baits";
             if(!File.Exists(path))return;

@@ -4,43 +4,67 @@ using System.Drawing.Drawing2D;
 using System.Linq;
 
 partial class Game {
-    bool shopBaitOpen;
+    bool shopBaitOpen,shopNatural,shopBaitFromCatalog;
+    int shopBaitPacks=1;
     int shopBaitItem=-1,shopBaitFilter,shopBaitSort;
     string shopBaitFamily="";
     static readonly string[] shopBaitPreferredOrder={
         "Вертушки","Колебалки","Воблеры","Силикон","Вибы","Балансиры",
-        "Зимние блёсны","Мормышки","Мушки","Пилькеры","Попперы","Спиннербейты","Блёсны"
+        "Зимние блёсны","Мормышки","Мушки","Пилькеры","Попперы","Спиннербейты","Блёсны",
+        "Черви","Личинки","Насекомые","Растительные","Живцы","Морские наживки"
     };
 
-    void ShopOpenBaits(){
-        if(!shopBaitOpen){
+    void ShopOpenBaits(bool natural=false){
+        if(!shopBaitOpen||shopBaitFromCatalog||natural!=shopNatural){
             shopBaitFamily="";shopBaitFilter=shopBaitSort=0;shopQuery="";shopOffset=0;
         }
-        shopBaitOpen=true;shopBaitItem=-1;shopCartOpen=shopInspect=shopTyping=false;
+        shopBaitFromCatalog=false;shopNatural=natural;shopBaitOpen=true;shopBaitItem=-1;shopCartOpen=shopInspect=shopTyping=false;
         shopDropdown=-1;shopNote="";
+    }
+    void ShopInspectBait(int id){
+        if(!shopBaitOpen){
+            shopBaitFromCatalog=true;shopBaitOpen=true;shopNatural=!BaitIsArtificial(id);
+        }
+        shopTyping=false;shopBaitItem=id;shopBaitPacks=1;shopNote="";
+    }
+    void ShopBackFromBait(){
+        shopBaitItem=-1;shopNote="";
+        if(shopBaitFromCatalog)shopBaitOpen=shopNatural=shopBaitFromCatalog=false;
     }
     void ShopExitBaits(){
         if(shopBaitOpen){shopQuery="";shopOffset=0;}
-        shopBaitOpen=false;shopBaitItem=-1;
+        shopBaitOpen=shopNatural=shopBaitFromCatalog=false;shopBaitItem=-1;
     }
-    static int[] ShopAllArtificialBaits(){
-        return Enumerable.Range(0,foods.Length).Where(BaitIsArtificial).ToArray();
+    int[] ShopBaitRange(){
+        return Enumerable.Range(0,foods.Length).Where(id=>BaitIsArtificial(id)!=shopNatural).ToArray();
     }
     static int ShopBaitFamilyRank(string family){
         int n=Array.IndexOf(shopBaitPreferredOrder,family);
         return n<0?shopBaitPreferredOrder.Length:n;
     }
+    bool ShopBaitAffordable(int id){
+        return (IsNaturalPack(id)?CanAddNaturalPacks(id,1):!OwnsBait(id))&&CatalogBaitPrice(id)<=coins;
+    }
+    static bool ShopBaitMatches(int id,string q){
+        return StoreMatch(foods[id],q)||StoreMatch(BaitClass(id),q)||
+            StoreMatch(BaitIsArtificial(id)?"Приманки":"Наживка",q)||
+            (q=="червь"&&BaitClass(id)=="Черви");
+    }
     int[] ShopBaitProducts(){
-        var ids=ShopAllArtificialBaits().AsEnumerable();
+        var ids=ShopBaitRange().AsEnumerable();
         if(shopBaitFamily!="")ids=ids.Where(id=>BaitClass(id)==shopBaitFamily);
-        if(shopBaitFilter==1)ids=ids.Where(id=>!OwnsBait(id)&&CatalogBaitPrice(id)<=coins);
+        if(shopBaitFilter==1)ids=ids.Where(ShopBaitAffordable);
         if(shopBaitFilter==2)ids=ids.Where(id=>!OwnsBait(id));
         if(shopBaitFilter==3)ids=ids.Where(OwnsBait);
+        if(shopBaitFilter==4)ids=ids.Where(id=>!IsNaturalPack(id));
+        if(shopBaitFilter==5)ids=ids.Where(id=>BagFoods(ShopCurrentMethod).IndexOf(BaitSymbol(id))>=0);
+        if(shopBaitFilter==6)ids=ids.Where(IsNaturalPack);
         string q=shopQuery.Trim().ToLowerInvariant().Replace('ё','е');
-        if(q.Length>0)ids=ids.Where(id=>StoreMatch(foods[id],q)||StoreMatch(BaitClass(id),q));
+        if(q.Length>0)ids=ids.Where(id=>ShopBaitMatches(id,q));
         if(shopBaitSort==1)ids=ids.OrderBy(CatalogBaitPrice).ThenBy(id=>id);
         else if(shopBaitSort==2)ids=ids.OrderBy(BaitWeight).ThenBy(id=>id);
         else if(shopBaitSort==3)ids=ids.OrderBy(id=>foods[id],StringComparer.CurrentCultureIgnoreCase);
+        else if(shopNatural)ids=ids.OrderByDescending(IsNaturalPack).ThenBy(id=>ShopBaitFamilyRank(BaitClass(id))).ThenBy(id=>id);
         else ids=ids.OrderBy(id=>OwnsBait(id)).ThenBy(id=>ShopBaitFamilyRank(BaitClass(id))).ThenBy(id=>id);
         return ids.ToArray();
     }
@@ -51,11 +75,11 @@ partial class Game {
         if(shopBaitItem>=0){ShopBaitDetail(shopBaitItem);return;}
         ShopBaitRail();
         int[] ids=ShopBaitProducts();
-        string[] sort={"Сначала новые","По цене","По весу","По названию"};
-        StoreCatalogHeading(shopBaitFamily==""?"Искусственные приманки":shopBaitFamily,ids.Length,
+        string[] sort={shopNatural?"Сначала упаковки":"Сначала новые","По цене","По весу","По названию"};
+        StoreCatalogHeading(shopBaitFamily==""?(shopNatural?"Наживка":"Искусственные приманки"):shopBaitFamily,ids.Length,
             sort[shopBaitSort],()=>{shopBaitSort=(shopBaitSort+1)%sort.Length;shopOffset=0;shopTyping=false;});
         if(ids.Length==0){
-            Txt("Подходящих приманок нет",758,250,18,StoreText,true);
+            Txt(shopNatural?"Подходящей наживки нет":"Подходящих приманок нет",758,250,18,StoreText,true);
             StoreButton(665,277,187,27,"Сбросить фильтры",ShopResetBaitBrowse,true);
             return;
         }
@@ -76,17 +100,18 @@ partial class Game {
     void ShopBaitRail(){
         const int x=46;
         ShopSearchField();
-        Txt("Тип приманки",x,165,15,StoreText);
+        Txt(shopNatural?"Тип наживки":"Тип приманки",x,165,15,StoreText);
         Box(x,185,180,1,StoreRule);
-        var families=ShopAllArtificialBaits().GroupBy(BaitClass)
+        var families=ShopBaitRange().GroupBy(BaitClass)
             .OrderBy(f=>ShopBaitFamilyRank(f.Key)).ThenBy(f=>f.Key,StringComparer.CurrentCultureIgnoreCase).ToArray();
-        ShopSideChoice(x+3,202,"Все приманки",shopBaitFamily=="",()=>{shopBaitFamily="";shopOffset=0;shopTyping=false;});
+        ShopSideChoice(x+3,202,shopNatural?"Вся наживка":"Все приманки",shopBaitFamily=="",()=>{shopBaitFamily="";shopOffset=0;shopTyping=false;});
         for(int j=0;j<families.Length;j++){
             string key=families[j].Key;
-            int y=219+j*17;
+            int y=shopNatural?229+j*26:219+j*17;
             ShopSideChoice(x+3,y,key,shopBaitFamily==key,()=>{shopBaitFamily=key;shopOffset=0;shopTyping=false;});
             Txt(families[j].Count().ToString(),211,y,11,StoreMuted,true);
         }
+        if(shopNatural){ShopNaturalFilters();return;}
         int yy=Math.Max(458,237+families.Length*17);
         Txt("Наличие и цена",x,yy,15,StoreText);
         Box(x,yy+13,180,1,StoreRule);
@@ -109,14 +134,19 @@ partial class Game {
         StoreTile(x,y,over);
         TackleThumbnail(BagFood,id,x+11,y+10,ShopCardW-22,92);
         StoreTileTitle(foods[id],x+74,y+130);
-        Txt(BaitClass(id)+"   ·   "+BaitWeightText(id),x+74,y+161,12,StoreMuted,true,0,134);
+        bool pack=IsNaturalPack(id);
+        string info=pack?baitCatalog[id].Portions+" шт.":BaitWeightText(id);
+        string kind=BaitClass(id)=="Морские наживки"?"Морские":BaitClass(id);
+        Txt(kind+"  ·  "+info,x+74,y+161,12,StoreMuted,true,0,134);
         Box(x+11,y+181,126,1,StoreRule);
-        Txt(owns?"В рюкзаке":CatalogBaitPrice(id)+" мон.",x+74,y+198,13,owns?StoreMuted:StoreAccent,true,1,127);
-        if(endY>hitY)Hit(x,hitY,ShopCardW,endY-hitY,()=>{shopTyping=false;shopBaitItem=id;shopNote="";});
+        string label=pack||!owns?CatalogBaitPrice(id)+" мон.":!BaitIsArtificial(id)?"Безлимитно":"В рюкзаке";
+        Txt(label,x+74,y+198,13,pack||!owns?StoreAccent:StoreMuted,true,1,127);
+        if(endY>hitY)Hit(x,hitY,ShopCardW,endY-hitY,()=>ShopInspectBait(id));
+        if(pack)ShopNaturalTileActions(id,x,y,over);
     }
     static string ShopBaitMethods(int id,bool sea){
         char code=BaitSymbol(id);
-        string[] modes=Enumerable.Range(0,gear.Length).Where(m=>BaitCatalogueOptions(m,sea).IndexOf(code)>=0).Select(m=>gear[m]).ToArray();
+        string[] modes=Enumerable.Range(0,gear.Length).Where(m=>(sea?methods[9].IndexOf((char)('0'+m))>=0:m!=9)&&BaitCatalogueOptions(m,sea).IndexOf(code)>=0).Select(m=>gear[m]).ToArray();
         return modes.Length==0?"—":string.Join(", ",modes);
     }
     void ShopBuyBait(int id){
@@ -131,9 +161,10 @@ partial class Game {
         Sound(3);
     }
     void ShopBaitDetail(int id){
+        if(shopNatural){ShopNaturalDetail(id);return;}
         bool owns=OwnsBait(id);
         int cost=CatalogBaitPrice(id);
-        StoreButton(80,104,161,33,"‹  К приманкам",()=>{shopBaitItem=-1;shopNote="";});
+        StoreButton(80,104,161,33,shopBaitFromCatalog?"‹  К товарам":"‹  К приманкам",ShopBackFromBait);
         Txt("Приманки   /   "+BaitClass(id),263,120,14,StoreMuted,false,0,730);
 
         FieldPanel(80,157,669,390,FieldRaised,226,14);

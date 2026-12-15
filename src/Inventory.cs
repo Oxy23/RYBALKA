@@ -14,13 +14,16 @@ partial class Game {
     int preferredMethod = -1;
     int bagMethod,bagSlot;
     int[] bagDraft = new int[BagWidth];
+    readonly int[][] bagSessionKits=new int[gear.Length][];
+    readonly int[] bagSessionSlots=new int[gear.Length];
     string bagNote = "";
     bool BagLocked {get{return paused || !menu && state!=Play.Ready;}}
     bool BagAvailable(int m){return m>=0&&m<gear.Length&&Options.IndexOf((char)('0'+m))>=0;}
     bool BagWinter(int m){return m==6||m==7||m==8||m==11;}
     string BagFoods(int m){
-        // The float rod can also be used in salt water, with shrimp.
-        return BaitCatalogueOptions(m,Sea);
+        // A locked method is available for planning another trip. Preview its
+        // actual inland baits, not the sea fallback of shrimp and live bait.
+        return BaitCatalogueOptions(m,Sea&&BagAvailable(m));
     }
     int[] BagSlots(int m){
         int r=rodSlot[m];
@@ -69,11 +72,23 @@ partial class Game {
     }
     void BagMethod(int m){
         if(m<0||m>=gear.Length)return;
-        bagMethod=m;bagSlot=rodSlot[m];bagDraft=BagPreset(m);bagNote="";
-        // Tab may have changed the bait after this rig was selected.
-        if(m==method&&BagValid(m,BagFood,bait)&&!menu)bagDraft[BagFood]=bait;
+        if(bagSessionKits[bagMethod]==bagDraft)bagSessionSlots[bagMethod]=bagSlot;
+        if(bagSessionKits[m]==null){
+            int[] draft=BagPreset(m);
+            // Different techniques can use the same physical rod. Show its
+            // current winding rather than charging for a stale saved line.
+            int family=rodSlot[m],mounted=FittedLineId(family,draft[family]);
+            if(mounted>=0)draft[LineSlot]=mounted;
+            // Tab may have changed the bait after this rig was selected.
+            if(m==method&&BagValid(m,BagFood,bait)&&!menu)draft[BagFood]=bait;
+            bagSessionKits[m]=draft;bagSessionSlots[m]=rodSlot[m];
+        }
+        bagMethod=m;bagSlot=bagSessionSlots[m];bagDraft=bagSessionKits[m];bagNote="";
     }
     void BagStart(){
+        // Switching techniques inside one visit must not discard unfinished
+        // work. Closing the backpack still cancels unconfirmed changes.
+        Array.Clear(bagSessionKits,0,bagSessionKits.Length);
         int m=menu&&BagAvailable(preferredMethod)?preferredMethod:method;
         BagMethod(BagAvailable(m)?m:Options[0]-'0');
     }

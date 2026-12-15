@@ -6,6 +6,7 @@ partial class Game {
     }
     string BaitLabelWithWeight(int id){
         if(id<0||id>=foods.Length)return "Нет приманки";
+        if(IsNaturalPack(id))return foods[id]+"  •  "+BaitStockText(id);
         return foods[id]+(BaitIsArtificial(id)&&BaitWeight(id)>0?"  •  "+BaitWeightText(id):"");
     }
     string BaitDetail(int id){

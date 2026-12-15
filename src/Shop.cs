@@ -11,16 +11,17 @@ partial class Game{
     int shopFilter,shopSort,shopCartPage,shopMaterial,shopScope,shopBrand=-1,shopDropdown=-1,shopSection;
     bool shopCartOpen,shopInspect,shopTyping;
     double shopOffset;
-    const int ShopPageSize=8,MaxLineOrder=99;
+    const int ShopPageSize=8,MaxPackOrder=99;
     const int ShopGridX=274,ShopGridY=153,ShopGridCols=6,ShopCardW=148,ShopCardH=215,ShopColStep=164,ShopRowStep=231;
     const int StoreText=ReferenceText,StoreMuted=ReferenceMuted,StoreAccent=ReferenceAccent,StoreRule=ReferenceLine,StoreLocked=0xd6c6b0;
     readonly List<int> shopCart=new List<int>();
-    readonly Dictionary<int,int> shopLineQty=new Dictionary<int,int>();
+    readonly Dictionary<int,int> shopPackQty=new Dictionary<int,int>();
 
-    static readonly string[] shopDepartments={"Все","Новое","Удилища","Катушки","Крючки","Леска","Приманки","Оснастка","Аксессуары","Морские снасти"};
-    static readonly int[] shopDeptPositions={278,332,398,466,525,579,644,724,812,925};
-    static readonly int[] shopDeptSizes={48,54,73,61,55,47,78,75,97,118};
-    static readonly int[] shopDeptKeys={-1,-2,0,1,3,2,4,5,6,7};
+    const int NaturalDepartment=8;
+    static readonly string[] shopDepartments={"Все","Новое","Удилища","Катушки","Крючки","Леска","Приманки","Наживка","Оснастка","Аксессуары","Морские снасти"};
+    static readonly int[] shopDeptPositions={259,306,380,453,515,570,632,705,778,860,959};
+    static readonly int[] shopDeptSizes={40,52,80,64,58,50,72,70,72,88,108};
+    static readonly int[] shopDeptKeys={-1,-2,0,1,3,2,4,NaturalDepartment,5,6,7};
     static readonly int[][] shopDeptTypes={
         new[]{0,1,2,3,4,5},new[]{7},new[]{LineSlot},new[]{8},new[]{9,10},new[]{8,9,10},new[]{11,12},new[]{5}
     };
@@ -35,10 +36,13 @@ partial class Game{
     };
     static int ShopDefaultSection(int slot){return slot<6?0:slot==7?1:slot==LineSlot?2:slot==8?3:slot<11?4:6;}
     static int ShopManufacturer(int slot,int level){return (slot*5+level*7)%shopMakers.Length;}
-    static bool ShopValid(int slot,int level){return level>=0&&level<ShopLimit(slot);}
-    static int ShopId(int slot,int level){return 100*slot+level;}
-    static int ShopSlot(int id){return id/100;}
-    static int ShopLevel(int id){return id%100;}
+    static bool ShopValid(int slot,int level){return slot>=0&&slot<category.Length&&level>=0&&level<ShopLimit(slot);}
+    // Catalogue IDs exceed 99. Keep them out of the decimal gear-key range.
+    static int ShopId(int slot,int level){return slot==BagFood?~level:100*slot+level;}
+    static int ShopSlot(int id){return id<0?BagFood:id/100;}
+    static int ShopLevel(int id){return id<0?~id:id%100;}
+    static bool ShopPack(int slot){return slot==LineSlot||slot==BagFood;}
+    int ShopUnitPrice(int slot,int level){return slot==BagFood?CatalogBaitPrice(level):Cost(slot,level);}
     void ShopSelect(int slot){
         if(!ShopValid(slot,0))return;
         ShopExitBaits();
@@ -55,30 +59,34 @@ partial class Game{
     void ShopOpenModel(int slot,int id){
         tab=slot;item=id;shopInspect=true;shopCartOpen=false;shopTyping=false;shopDropdown=-1;shopNote="";
     }
-    void ShopClearCart(){shopCart.Clear();shopLineQty.Clear();shopNote="";}
+    void ShopClearCart(){shopCart.Clear();shopPackQty.Clear();shopNote="";}
     int ShopCartQuantity(int slot,int level){
         int id=ShopId(slot,level),qty;
-        return slot==LineSlot?(shopLineQty.TryGetValue(id,out qty)?qty:0):shopCart.Contains(id)?1:0;
+        return ShopPack(slot)?(shopPackQty.TryGetValue(id,out qty)?qty:0):shopCart.Contains(id)?1:0;
     }
     int ShopCartCount {get{return shopCart.Sum(id=>ShopCartQuantity(ShopSlot(id),ShopLevel(id)));}}
-    int ShopCartTotal {get{return shopCart.Sum(id=>Cost(ShopSlot(id),ShopLevel(id))*ShopCartQuantity(ShopSlot(id),ShopLevel(id)));}}
-    void ShopRemoveCart(int id){shopCart.Remove(id);shopLineQty.Remove(id);}
+    int ShopCartTotal {get{return shopCart.Sum(id=>ShopUnitPrice(ShopSlot(id),ShopLevel(id))*ShopCartQuantity(ShopSlot(id),ShopLevel(id)));}}
+    void ShopRemoveCart(int id){shopCart.Remove(id);shopPackQty.Remove(id);}
     bool ShopLevelLocked(int slot,int level){
         // Level is a purchase gate, not a restriction on already held
         // tackle or replenishment of a line model in the backpack.
-        return !Owns(slot,level)&&AnglerLevel<RequiredGearLevel(slot,level);
+        return slot!=BagFood&&!Owns(slot,level)&&AnglerLevel<RequiredGearLevel(slot,level);
     }
     string ShopLevelNotice(int slot,int level){return "Требуется уровень "+RequiredGearLevel(slot,level);}
-    void ShopChangeLineQuantity(int level,int delta){
-        if(!ShopValid(LineSlot,level))return;
-        if(delta>0&&ShopLevelLocked(LineSlot,level)){shopNote=ShopLevelNotice(LineSlot,level);return;}
-        int id=ShopId(LineSlot,level),qty=ShopCartQuantity(LineSlot,level)+delta;
+    void ShopChangeLineQuantity(int level,int delta){ShopChangePacks(LineSlot,level,delta);}
+    void ShopChangePacks(int slot,int level,int delta){
+        bool food=slot==BagFood;
+        if(!ShopPack(slot)||(food?!IsNaturalPack(level):!ShopValid(slot,level)))return;
+        if(delta>0&&ShopLevelLocked(slot,level)){shopNote=ShopLevelNotice(slot,level);return;}
+        int id=ShopId(slot,level),qty=ShopCartQuantity(slot,level)+delta;
         if(qty<=0){ShopRemoveCart(id);shopNote="Убрано из корзины";return;}
-        if(qty>MaxLineOrder){shopNote="В заказе до "+MaxLineOrder+" упаковок одной модели";return;}
-        if(delta>0&&!CanAddLinePacks(level,qty)){shopNote="В рюкзаке не хватит места для такого запаса";return;}
+        if(qty>MaxPackOrder){shopNote="В заказе до "+MaxPackOrder+" упаковок одной модели";return;}
+        if(delta>0&&!(food?CanAddNaturalPacks(level,qty):CanAddLinePacks(level,qty))){
+            shopNote="В рюкзаке не хватит места для такого запаса";return;
+        }
         if(!shopCart.Contains(id))shopCart.Add(id);
-        shopLineQty[id]=qty;
-        shopNote="В корзине: "+qty+" уп. / "+(qty*LinePackMeters(level))+" м";
+        shopPackQty[id]=qty;
+        shopNote="В корзине: "+qty+" уп. / "+(food?qty*baitCatalog[level].Portions+" шт.":qty*LinePackMeters(level)+" м");
     }
     void ShopToggleCart(int slot,int level){
         if(!ShopValid(slot,level))return;
@@ -98,38 +106,55 @@ partial class Game{
         int cost=0,count=0;
         foreach(var entry in order){
             int slot=ShopSlot(entry.Key),level=ShopLevel(entry.Key),qty=entry.Value;
-            if(!ShopValid(slot,level)||qty<=0||qty>MaxLineOrder){
+            if((slot==BagFood?!IsNaturalPack(level):!ShopValid(slot,level))||qty<=0||qty>MaxPackOrder){
                 shopNote="Проверьте количество товаров";return false;
             }
             if(ShopLevelLocked(slot,level)){
                 shopNote=ItemName(slot,level)+": "+ShopLevelNotice(slot,level);
                 return false;
             }
-            if(slot==LineSlot){
+            if(slot==BagFood){
+                if(!CanAddNaturalPacks(level,qty)){shopNote="В рюкзаке не помещается наживка из заказа";return false;}
+            }else if(slot==LineSlot){
                 if(!CanAddLinePacks(level,qty)){shopNote="В рюкзаке не помещается леска из заказа";return false;}
             }else if(qty!=1||Owns(slot,level)){shopNote="Эта модель уже куплена";return false;}
-            cost+=Cost(slot,level)*qty;
+            cost+=ShopUnitPrice(slot,level)*qty;
             count+=qty;
         }
         if(coins<cost){shopNote="Не хватает "+(cost-coins)+" мон.";Sound(4);return false;}
-        coins-=cost;
+        // Save the entire validated order together; a failed write leaves
+        // cash, gear, consumables and the original basket untouched.
+        EnsureLineSupply();
+        int[] oldGear=(int[])owned.Clone(),oldLine=(int[])looseLine.Clone(),oldStock=(int[])naturalStock.Clone();
+        int oldEcho=upgrades[4];
+        bool committed=false;
+        try{
+            coins-=cost;
+            foreach(var entry in order){
+                int slot=ShopSlot(entry.Key),level=ShopLevel(entry.Key);
+                if(slot==BagFood)naturalStock[level]+=entry.Value*baitCatalog[level].Portions;
+                else if(slot==LineSlot)AddLinePacks(level,entry.Value);
+                else if(slot==12)upgrades[4]=1;
+                else owned[slot]|=1<<level;
+            }
+            committed=Save();
+        }finally{
+            if(!committed){
+                coins+=cost;upgrades[4]=oldEcho;
+                oldGear.CopyTo(owned,0);oldLine.CopyTo(looseLine,0);oldStock.CopyTo(naturalStock,0);
+                shopNote="Не удалось сохранить заказ. Монеты не списаны.";
+            }
+        }
+        if(!committed)return false;
         foreach(var entry in order){
             int id=entry.Key,slot=ShopSlot(id),level=ShopLevel(id);
-            if(slot==LineSlot){
-                AddLinePacks(level,entry.Value);
-                int remain=ShopCartQuantity(slot,level)-entry.Value;
-                if(remain>0)shopLineQty[id]=remain;else ShopRemoveCart(id);
-            }else{
-                if(slot==12)upgrades[4]=1;
-                else owned[slot]|=1<<level;
-                ShopRemoveCart(id);
-            }
+            int remain=ShopCartQuantity(slot,level)-entry.Value;
+            if(remain>0)shopPackQty[id]=remain;else ShopRemoveCart(id);
         }
         shopNote=shopCartOpen?"Заказ в рюкзаке • "+count+" шт.":
             tab==12?"Эхолот доступен в лунке":tab==LineSlot?"Леска в рюкзаке: "+LineStock(item)+" м":"Покупка в рюкзаке";
-        shopFilter=0; // keep the purchased row visible even in the budget filter
-        Sound(3);Save();
-        return true;
+        shopFilter=0;
+        Sound(3);return true;
     }
     bool ShopCheckout(){return ShopPurchase(shopCart.ToDictionary(id=>id,id=>ShopCartQuantity(ShopSlot(id),ShopLevel(id))));}
     void Buy(){
@@ -149,10 +174,20 @@ partial class Game{
         string q=shopQuery.Trim().ToLowerInvariant().Replace('ё','е');
         if(q.Length>0)ids=ids.Where(id=>StoreMatch(ItemName(ShopSlot(id),ShopLevel(id)),q)||
             StoreMatch(category[ShopSlot(id)],q)||StoreMatch(shopMakers[ShopManufacturer(ShopSlot(id),ShopLevel(id))],q));
+        // The global search must find the same baits as their dedicated
+        // departments. Manufacturer choices are reserved for branded tackle.
+        if(applyBrand&&shopScope!=0&&shopBrand<0){
+            var baits=Enumerable.Range(0,foods.Length).AsEnumerable();
+            if(shopScope==2)baits=baits.Where(i=>IsNaturalPack(i)||BaitIsArtificial(i)&&i>=FreeLegacyBaits);
+            if(shopFilter==1)baits=baits.Where(i=>ShopBaitAffordable(i));
+            else if(shopFilter==2)baits=baits.Where(OwnsBait);
+            if(q.Length>0)baits=baits.Where(i=>ShopBaitMatches(i,q));
+            ids=ids.Concat(baits.Select(i=>ShopId(BagFood,i)));
+        }
         if(shopSort==0||shopSort==1){
-            if(shopSort==1)ids=ids.OrderByDescending(id=>Cost(ShopSlot(id),ShopLevel(id)));
+            if(shopSort==1)ids=ids.OrderByDescending(id=>ShopUnitPrice(ShopSlot(id),ShopLevel(id)));
             else if(shopScope==0)ids=ids.OrderBy(id=>Cost(ShopSlot(id),ShopLevel(id)));
-        }else ids=ids.OrderBy(id=>ItemName(ShopSlot(id),ShopLevel(id)),StringComparer.CurrentCultureIgnoreCase);
+        }else ids=ids.OrderBy(id=>BagName(ShopSlot(id),ShopLevel(id)),StringComparer.CurrentCultureIgnoreCase);
         return ids.ToArray();
     }
     double ShopMaxOffset(int n){return Math.Max(0,((n+ShopGridCols-1)/ShopGridCols)*ShopRowStep-(ShopRowStep-ShopCardH)-(720-ShopGridY));}
@@ -172,7 +207,7 @@ partial class Game{
             if(shopTyping)shopTyping=false;
             else if(shopDropdown>=0)shopDropdown=-1;
             else if(shopCartOpen){shopCartOpen=false;shopNote="";}
-            else if(shopBaitOpen&&shopBaitItem>=0){shopBaitItem=-1;shopNote="";}
+            else if(shopBaitOpen&&shopBaitItem>=0)ShopBackFromBait();
             else if(shopInspect){shopInspect=false;shopNote="";}
             else return false;
             Invalidate();return true;
@@ -243,7 +278,7 @@ partial class Game{
     void ShopTopNavigation(){
         for(int j=0;j<shopDepartments.Length;j++){
             int key=shopDeptKeys[j],x=shopDeptPositions[j],w=shopDeptSizes[j];
-            bool current=!shopCartOpen&&(shopBaitOpen?key==4:!shopInspect&&
+            bool current=!shopCartOpen&&(shopBaitOpen?key==(shopNatural?NaturalDepartment:4):!shopInspect&&
                 (key==-1?shopScope==1:key==-2?shopScope==2:shopScope==0&&shopSection==key));
             bool open=shopDropdown==key&&key>=0,over=Over(x-w/2,49,w,34);
             int colour=current||open?StoreAccent:over?StoreText:StoreMuted;
@@ -252,13 +287,13 @@ partial class Game{
             else if(over)Box(x-w/2+6,81,w-12,2,StoreMuted);
             Hit(x-w/2,49,w,34,()=>{
                 shopTyping=false;shopInspect=false;shopCartOpen=false;
-                if(key==4){ShopOpenBaits();return;}
+                if(key==4||key==NaturalDepartment){ShopOpenBaits(key==NaturalDepartment);return;}
                 ShopExitBaits();
                 if(key<0){ShopChooseScope(key==-1?1:2);return;}
                 shopDropdown=shopDropdown==key?-1:key;
             });
         }
-        Box(1010,53,1,23,StoreRule);
+        Box(1018,53,1,23,StoreRule);
         string cart=shopCartOpen?"В магазин":"Корзина"+(ShopCartCount>0?"  "+ShopCartCount:"");
         Txt(cart,1082,65,14,shopCartOpen||ShopCartCount>0||Over(1026,49,112,34)?StoreAccent:StoreText,true,1,109);
         Hit(1026,49,112,34,()=>{shopTyping=false;shopDropdown=-1;shopCartOpen=!shopCartOpen;shopCartPage=0;shopNote="";});
@@ -356,7 +391,8 @@ partial class Game{
             for(int i=from;i<ids.Length;i++){
                 int x=ShopGridX+i%ShopGridCols*ShopColStep,y=ShopGridY+i/ShopGridCols*ShopRowStep-top;
                 if(y>=720)break;
-                ShopProductTile(ShopSlot(ids[i]),ShopLevel(ids[i]),x,y);
+                if(ShopSlot(ids[i])==BagFood)ShopBaitTile(ShopLevel(ids[i]),x,y);
+                else ShopProductTile(ShopSlot(ids[i]),ShopLevel(ids[i]),x,y);
             }
         }finally{g.Restore(state);}
         ShopGridScroll(max);
@@ -469,7 +505,7 @@ partial class Game{
         }else if(sell||qty>0)StoreButton(888,558,224,28,qty==0?"Добавить в корзину":"Убрать из корзины",()=>ShopToggleCart(tab,item));
     }
     void ShopCartOrRemoveOne(int slot,int level){
-        if(slot==LineSlot)ShopChangeLineQuantity(level,-1);
+        if(ShopPack(slot))ShopChangePacks(slot,level,-1);
         else ShopRemoveCart(ShopId(slot,level));
     }
     void ShopCartView(){
@@ -496,13 +532,17 @@ partial class Game{
             bool locked=ShopLevelLocked(slot,level);
             FieldPanel(83,y,728,45,Over(83,y,728,45)?FieldRaised:FieldSlate,227,7);
             TackleThumbnail(slot,level,91,y+2,57,38);
-            Txt(ItemName(slot,level),165,y+14,15,StoreText,false,0,282);
-            Txt(locked?category[slot]+"   •   "+ShopLevelNotice(slot,level):category[slot],165,y+32,11,locked?StoreLocked:StoreMuted,false,0,282);
-            Txt(Cost(slot,level)*qty+" мон.",580,y+21,15,StoreText,true);
-            Hit(83,y,728,45,()=>{ShopSelect(slot);ShopOpenModel(slot,level);});
+            Txt(BagName(slot,level),165,y+14,15,StoreText,false,0,282);
+            string subtitle=slot==BagFood?"Наживка  •  "+BaitClass(level)+"  •  "+(qty*baitCatalog[level].Portions)+" шт.":category[slot];
+            Txt(locked?subtitle+"   •   "+ShopLevelNotice(slot,level):subtitle,165,y+32,11,locked?StoreLocked:StoreMuted,false,0,282);
+            Txt(ShopUnitPrice(slot,level)*qty+" мон.",580,y+21,15,StoreText,true);
+            Hit(83,y,728,45,()=>{
+                if(slot==BagFood){ShopOpenBaits(true);ShopInspectBait(level);}
+                else {ShopSelect(slot);ShopOpenModel(slot,level);}
+            });
             StoreButton(647,y+8,43,29,"−",()=>{ShopCartOrRemoveOne(slot,level);shopNote="";});
-            Txt(slot==LineSlot?qty+" уп.":"1 шт.",725,y+21,14,StoreMuted,true);
-            if(slot==LineSlot&&!locked)StoreButton(759,y+8,43,29,"+",()=>ShopChangeLineQuantity(level,1));
+            Txt(ShopPack(slot)?qty+" уп.":"1 шт.",725,y+21,14,StoreMuted,true);
+            if(ShopPack(slot)&&!locked)StoreButton(759,y+8,43,29,"+",()=>ShopChangePacks(slot,level,1));
         }
         if(pages>1){
             StoreButton(83,585,132,34,"Назад",()=>shopCartPage=Math.Max(0,shopCartPage-1));

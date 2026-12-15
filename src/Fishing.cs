@@ -223,6 +223,7 @@ partial class Game {
                     else Tell("Здесь стоит жерлица. Выберите другую лунку.");
                 }else if(method==8){
                     if(TrapCount>=TrapLimit){Tell("Уже стоят пять жерлиц. Снимите одну, чтобы переставить.");break;}
+                    if(!LoadHookPortion())break;
                     SetTrap(hole);Tell("Жерлица №"+hole.number+" установлена   •   "+TrapCount+" / "+TrapLimit);
                 }else BeginWait();
                 break;
@@ -246,7 +247,7 @@ partial class Game {
         }
     }
     void BeginWait(){
-        if(!RodStationCanLand(px,py)){state=Play.Ready;held=false;elapsed=0;return;}
+        if(!RodStationCanLand(px,py)||!LoadHookPortion()){state=Play.Ready;held=false;elapsed=0;return;}
         state=Play.Wait;rodOrigin=handY;wiggle=handLift=0;elapsed=interest=slack=0;actionAge=5;actionScore=0;
         StartBiteWatch();
         castX=px;castY=py;lineLeft=1;

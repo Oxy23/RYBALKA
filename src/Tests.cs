@@ -156,6 +156,7 @@ partial class Game{
             using(var lure=new Game(true))lure.LureSetTests(report);
             using(var portraits=new Game(true))portraits.BaitPortraitTests(report);
             using(var newShop=new Game(true))newShop.BaitShopRegressionTests(report);
+            using(var naturalShop=new Game(true))naturalShop.NaturalBaitShopTests(report);
             using(var diet=new Game(true))diet.BaitPreferenceTests(report);
             using(var rhythm=new Game(true))rhythm.FishRhythmTests(report);
             using(var terrain=new Game(true))terrain.SectorTerrainTests(report);
@@ -176,6 +177,7 @@ partial class Game{
             }
             TrophyTests(report);
             using(var commerce=new Game(true))commerce.CommerceTests(report);
+            using(var assembly=new Game(true))assembly.AssemblyTests(report);
             using(var angler=new Game(true))angler.AnglerProfileTests(report);
             if(windowsBench!=null){
                 report.AppendLine("Native Windows rendering benchmark (VM, uncapped):");

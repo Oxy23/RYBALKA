@@ -68,12 +68,14 @@ partial class Game {
         }finally{
             foreach(string extra in extras)File.Delete(savePath+extra);
         }
-        var csv=new StringBuilder("Название;Группа;Вес (г);Пресная вода;Море\n");
+        var csv=new StringBuilder("Название;Группа;Вес (г);Пресная вода;Море;Цена или доступ;Порций в упаковке\n");
         for(int i=0;i<foods.Length;i++){
             int id=i;
             var land=Enumerable.Range(0,gear.Length).Where(m=>BaitCatalogueOptions(m,false).IndexOf(BaitSymbol(id))>=0).Select(m=>gear[m]);
             var salt=Enumerable.Range(0,gear.Length).Where(m=>m==0||m==2||m==9||m==10).Where(m=>BaitCatalogueOptions(m,true).IndexOf(BaitSymbol(id))>=0).Select(m=>gear[m]);
-            csv.AppendLine(foods[id]+";"+BaitClass(id)+";"+BaitWeight(id).ToString("0.###",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+";"+string.Join(", ",land)+";"+string.Join(", ",salt));
+            string access=IsNaturalPack(id)?CatalogBaitPrice(id)+" мон. за уп.":!BaitIsArtificial(id)?"Безлимитно":id<FreeLegacyBaits?"В рюкзаке":CatalogBaitPrice(id)+" мон.";
+            string portions=IsNaturalPack(id)?baitCatalog[id].Portions.ToString():"";
+            csv.AppendLine(foods[id]+";"+BaitClass(id)+";"+BaitWeight(id).ToString("0.###",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+";"+string.Join(", ",land)+";"+string.Join(", ",salt)+";"+access+";"+portions);
         }
         File.WriteAllText("tests/baits.csv",csv.ToString(),Encoding.UTF8);
         log.AppendLine(foods.Length+" bait IDs / 20 spinners & spoons each, 12 expanded families, winter vibs / saved IDs / diet OK");
