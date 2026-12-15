@@ -69,8 +69,14 @@ partial class Game {
             SampleEcho(dt);
         }else{
             double glide=sideways?Math.Min(1,elapsed/1.35):.05*TakeForce;
-            px=Clamp(takeX+takeDirection*(UsesFloat?93*glide:23*TakeForce),105,1174);
-            py=Clamp(takeY-(UsesFloat?12*glide:5*TakeForce),362,577);
+            px=takeX+takeDirection*(UsesFloat?93*glide:23*TakeForce);
+            py=takeY-(UsesFloat?12*glide:5*TakeForce);
+            // Preserve the familiar movement envelope for the old central
+            // water, but don't teleport a bite from a new edge back to it.
+            if(takeX>=109&&takeX<=1171&&takeY>=366&&takeY<=574){
+                px=Clamp(px,105,1174);py=Clamp(py,362,577);
+            }
+            SnapToWater(ref px,ref py);
         }
         if(elapsed<biteTime)return;
         // A missed take leaves the lure in the water.

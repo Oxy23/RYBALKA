@@ -104,6 +104,8 @@ partial class Game {
                 if(size.Width==1920)image.Save("tests/baikal-full-water-1920.png",System.Drawing.Imaging.ImageFormat.Png);
                 OnMouseDown(input(1194,637));Step(Goal/1.03);OnMouseUp(input(1194,637));Step(.68);Step(.1);
                 Check(state==Play.Wait&&px>1171&&py>572&&LakeSurface.Contains(px,py),"cast stays beyond old clamps");
+                species=12;Take(1.8);Step(.10);
+                Check(state==Play.Bite&&px>1171&&py>572&&LakeSurface.Contains(px,py),"edge bite does not jump into the old rectangle");
                 tap(Keys.R);tap(Keys.G);
                 hover(72,329);OnMouseDown(input(72,329));Step(Goal/1.03);OnMouseUp(input(72,329));Step(.68);Step(.1);
                 Check(state==Play.Wait&&px<109&&py<366,"cast to upper left without G");

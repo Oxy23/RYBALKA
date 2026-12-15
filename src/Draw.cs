@@ -167,10 +167,14 @@ partial class Game {
         int tint=menu?0:weather;
         bool mapVisible=!menu&&!CloseIce&&bathymetry;
         int night=menu?0:(int)((1-Daylight(hour))*145);
-        // Keep constant night lighting in the scenery. Dawn and dusk remain animated.
+        // A translucent chart scaled to the viewport is costly on Windows
+        // GDI+. Bake it on top of the tinted scenery even at dawn and dusk.
+        // Five slow light steps reuse the same bathymetry raster; the water,
+        // cursor, readings, footsteps and snowfall stay live every frame.
         int scene=(place*4+season)*WaterSectorCount+waterSector+(CloseIce?220:0);
-        bool cacheMap=mapVisible&&(night==0||night==145);
-        int id=scene+512*(tint+(menu?4:cacheMap?8:0)+(night==145?16:0));
+        int shadeStep=mapVisible?(night*4+72)/145:night==145?4:0;
+        int bakedNight=(shadeStep*145+2)/4;
+        int id=scene+512*(tint+(menu?4:mapVisible?8:0)+16*shadeStep);
         int vw=(int)Math.Round(1280*scale),vh=(int)Math.Round(720*scale);
         if(bgId!=id||background==null||background.Width!=width||background.Height!=height){
             SizeBackdrop(ref background,ref scenePixels,width,height);
@@ -181,18 +185,18 @@ partial class Game {
                 if(CloseIce)DrawWinterClose(place,waterSector,new Rectangle(x0,y0,vw,vh));
                 else View(place,season,x0,y0,vw,vh);
                 if(tint>0)Box(x0,y0,vw,vh,0x263552,tint*23);
-                if(night==145)Box(x0,y0,vw,vh,0x06143c,night);
+                if(bakedNight>0)Box(x0,y0,vw,vh,0x06143c,bakedNight);
                 tmp.SetClip(new Rectangle(x0,y0,vw,vh));
                 tmp.TranslateTransform(x0,y0);tmp.ScaleTransform(scale,scale);
                 tmp.InterpolationMode=InterpolationMode.Bilinear;
                 tmp.PixelOffsetMode=PixelOffsetMode.Default;
                 if(menu)HomeBackdrop();
-                if(cacheMap)DrawMapLayer();
+                if(mapVisible)DrawMapLayer();
             }
             bgId=id;
         }
         BeginViewport(gr,scale,x0,y0,background);
-        World(night==145?0:night);
+        World(mapVisible||bakedNight>0?0:night);
         if(menu)Home();else if(overlay==0&&!paused&&state!=Play.Result)CinematicHud();
         if(!menu&&state==Play.Result){Shade();Result();}
         if(paused){Shade();PauseScreen();}
@@ -218,11 +222,7 @@ partial class Game {
             }
         }
         if(!menu){
-            if(night>0){
-                // At dawn and dusk, tint the scene before compositing the chart.
-                Box(0,0,1280,720,0x06143c,night);
-                if(!CloseIce&&bathymetry)DrawMapLayer();
-            }
+            if(night>0)Box(0,0,1280,720,0x06143c,night);
             if(weather==2){
                 for(int i=0;i<99;i++){
                     double x=(i*347+clock*(wind*16+15)+1280000)%1280;
