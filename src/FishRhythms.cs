@@ -24,46 +24,18 @@ partial class Game {
         "Дневной","Утро и день","Рассвет","Рассвет и закат","Сумерки","Ночной","Глубокая ночь",
         "Утро и вечер","В течение суток","Утро и вечер","Вечер","Утро и день"
     };
-    static readonly FishRhythm[] groupRhythm={
-        FishRhythm.DawnDay,FishRhythm.Edge,FishRhythm.Day,FishRhythm.Benthic,FishRhythm.Visual,FishRhythm.Visual,
-        FishRhythm.Twilight,FishRhythm.LateDay,FishRhythm.Dawn,FishRhythm.Night,FishRhythm.Edge,FishRhythm.Edge,
-        FishRhythm.DeepNight,FishRhythm.DawnDay,FishRhythm.Edge,FishRhythm.DawnDay,FishRhythm.Benthic,FishRhythm.Day,
-        FishRhythm.Pelagic,FishRhythm.Pelagic,FishRhythm.Benthic,FishRhythm.LateDay,FishRhythm.Twilight,FishRhythm.DawnDay
-    };
-    static readonly string[] groupFood={
-        "290","309","240","290","795","758","658","130","470","056","209","402",
-        "509","427","648","765","092","931","290","92A","0A9","A09","B5A","B75"
-    };
     static readonly FishRhythm[] fishRhythm=new FishRhythm[CountFish];
     static readonly string[] speciesFood=new string[CountFish];
     static readonly double[] sunUp={5.8,4.7,6.6,8.0},sunDown={19.35,21.1,18.05,16.3};
     double Sunrise{get{return sunUp[season];}}
     double Sunset{get{return sunDown[season];}}
 
-    static void SetFishRhythm(FishRhythm profile,params int[] ids){foreach(int id in ids)fishRhythm[id]=profile;}
-    static void SetFishFood(string preferences,params int[] ids){foreach(int id in ids)speciesFood[id]=preferences;}
     static void SetFishTraits(){
+        if(ecology==null)ecology=LoadFishEcology();
         for(int i=0;i<CountFish;i++){
-            int category=group[i]-'a';
-            fishRhythm[i]=groupRhythm[category];speciesFood[i]=groupFood[category];
+            fishRhythm[i]=ecology[i].Rhythm;
+            speciesFood[i]=ecology[i].Baits;
         }
-        SetFishRhythm(FishRhythm.Day,2,20,23,34,41,43,78,79,98,128,132,137,139,142);
-        SetFishRhythm(FishRhythm.Dawn,8,11,15,30,45,54,55,60,61,68,94,134,135);
-        SetFishRhythm(FishRhythm.Edge,1,10,14,21,32,49,52,53,59,80,86,101,102,105,107,117,129,136,144,157);
-        SetFishRhythm(FishRhythm.Twilight,6,16,25,26,37,44,46,74,89,96,100,108,124,141,148);
-        SetFishRhythm(FishRhythm.Night,7,9,28,47,83,92,95,103,116,118,121,125,146,147,151);
-        SetFishRhythm(FishRhythm.DeepNight,12,27,104,111);
-        SetFishRhythm(FishRhythm.Benthic,3,17,18,24,29,81,82,84,87,90,91,112,113,119,123,126,150,152,154);
-        SetFishRhythm(FishRhythm.Flexible,38,39,56,58,66,67,69,71,77,114,115,122,149,158,159);
-        SetFishRhythm(FishRhythm.LateDay,33,57,62,64,70,72,97,106,120,127,138,140,145,153);
-        SetFishRhythm(FishRhythm.DawnDay,0,4,19,22,42,99,110,156);
-        SetFishFood("290",0,3,16,17,18,62,63,64,65);
-        SetFishFood("302",1,32);SetFishFood("130",7,33,34);
-        SetFishFood("789",4,41,99);SetFishFood("758",5,101);
-        SetFishFood("658",6,96);SetFishFood("470",8,13,14,55,60,61);
-        SetFishFood("506",9,95,103);SetFishFood("509",12,28,111);
-        SetFishFood("402",11,21,93);SetFishFood("750",15,68,94,108);
-        SetFishFood("A5B",112,116,117,119,121,122,124,143,147,151,158);
     }
     double SunPhase(double at){
         // Phase 0 at local sunrise and 4 at sunset, wrapped continuously to 8.
@@ -102,7 +74,7 @@ partial class Game {
 
     double SpeciesBaitFit(int id,int food,int b,double light,double above){
         int rank=speciesFood[id].IndexOf(BaitSymbol(b));
-        double fit=rank==0?1.32:rank==1?1.16:rank==2?1.07:.86;
+        double fit=rank==0?1.39:rank==1?1.18:rank==2?1.08:.88;
         bool visual=fishRhythm[id]==FishRhythm.Day||fishRhythm[id]==FishRhythm.DawnDay||
             fishRhythm[id]==FishRhythm.Dawn||fishRhythm[id]==FishRhythm.Visual;
         if(BaitClass(food)=="Вертушки"&&visual)fit*=.76+.45*light;

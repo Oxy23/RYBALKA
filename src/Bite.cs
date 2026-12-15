@@ -22,14 +22,15 @@ partial class Game {
     // rate. The same seed plus the same cast gives a comparable run at any FPS.
     double EncounterQuality(int style,double x,double y,int food,double z){
         double bottom=LakeDepth(x,y),above=bottom-z;
-        double pool=Math.Pow(Rate(x,y,food,z),1.23);
+        double pool=Math.Pow(Rate(x,y,food,z,style),1.23);
         double phase=.5+.5*Math.Sin(hour*2.15+x*.012+y*.073+place*1.35);
         double window=.43+.72*phase;
         if(style==5||style==8||style==10&&food==5){
             double level=style==8?.52:.83;
             double cover=.42+.77*Math.Exp(-.58*Math.Pow(above-level,2));
             double heat=Hot?.56:1;
-            return pool*(.76+.3*phase)*cover*heat;
+            // Preserve live-bait cast pacing as the species mix is reweighted.
+            return pool*(.76+.3*phase)*cover*heat*(style==8?1:.76);
         }
         double period=Sea?1+.13*Math.Max(0,CurrentSpeed):Hot?.65:1;
         return pool*window*period;

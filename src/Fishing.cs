@@ -111,37 +111,40 @@ partial class Game {
         }
         feedLife=Math.Max(feedLife,lifetime);
     }
-    double Chance(int i,double x,double y,int food,double level) {
+    double Chance(int i,double x,double y,int food,double level,int style=-1){
+        double b=LakeDepth(x,y);
+        return ChanceAtHabitat(i,x,y,food,level,b,HabitatAt(x,y,b),style);
+    }
+    double ChanceAtHabitat(int i,double x,double y,int food,double level,double b,Habitat substrate,int style){
         if(!Eats(i,food))return 0;
         int baseFood=BaitBase(food);
         bool pred=Predator(i);
-        double b=LakeDepth(x,y),p=pref[i],v=i==0||i==4||i==1?1.35:i>=8?.56:1;
+        double p=pref[i],v=i==0||i==4||i==1?1.35:i>=8?.56:1;
         if(Sea){
             v*=1+Math.Max(0,CurrentSpeed)*.14;
-            if(season==2&&pred)v*=2.6;
-            if(season==0&&group[i]=='t')v*=3;
-            if(season==3)v*=group[i]=='w'?2:.6;
-            if(season==1&&group[i]=='x')v*=2;
         }else if(season==0){
-            p*=.68;v*=b<2.6?1.75:.75;
-            if(baseFood==0||baseFood==2)v*=1.34;
-            if(i==9)v*=.12;
+            p*=.75;v*=b<2.6?1.42:.90;
+            if(baseFood==0||baseFood==2)v*=1.22;
         }else if(season==1){
-            if(Hot){p+=1.8;v*=b<3?.25:1.32;}
-            if(ClockGap(hour,Sunrise)<2.1||ClockGap(hour,Sunset)<2.1)p*=.84;
-            if(i==7||i==10||i==9)v*=1.9;
-            if(i==12)v*=.025;
+            if(Hot){p+=1.35;v*=b<3?.52:1.21;}
+            if(ClockGap(hour,Sunrise)<2.1||ClockGap(hour,Sunset)<2.1)p*=.90;
         }else if(season==2){
-            v*=pred?2.5:.6;
-            if(i==5||i==6)v*=1.5;
-            if(i==7||i==10)v*=.25;
+            v*=pred?1.48:1.02;
         }else{
-            if("hjkr".IndexOf(group[i])>=0||i==2||i==15)return 0;
-            if(i==1)v*=.08;
-            if((i==6||i==96)&&b>=3.4)v*=i==6?6:2;
-            p+=1.1;v*=i==12||i==4?1.95:.81;
+            // The broad winter adjustment is independent of bait compatibility.
+            // Warm-water fish are very uncommon, but not locked to a calendar slot.
+            if("hjkr".IndexOf(group[i])>=0||i==2||i==15)v*=.32;
+            if(i==1||i==32)v*=.41;
+            if((i==6||i==96)&&b>=3.4)v*=i==6?4.7:1.92;
+            p+=.87;v*=i==12||i==4?1.67:.89;
         }
-        v*=HabitatWeight(i,x,y,b,level,ref p);
+        var e=ecology[i];
+        v*=SeasonAffinity(i)*DepthAffinity(e,b)*HorizonWeight(i,b,level)*RigAffinity(i,baseFood,style<0?method:style);
+        v*=TerrainAffinity(i,substrate,b);
+        // Keep a broad regional contour bias underneath the individual range.
+        double middle=e.Min+(e.Max-e.Min)*.39;
+        p=p*.66+middle*.34;
+        v*=HabitatWeight(i,substrate,b,level,ref p);
         v*=FishActivity(i,hour);
         if(weather==2&&!Winter)v*=i==8||i==13||i==11?1.9:1.12;
         if(!Winter&&Distance(x,y,spotX,spotY)<95)v*=pred?(season==2?3:1.6):1.24;
@@ -151,15 +154,16 @@ partial class Game {
         }
         v*=SpeciesBaitFit(i,food,baseFood,Daylight(hour),Math.Max(0,b-level));
         v*=BaitPreference(i,food,baseFood,b,level);
-        double ideal=("dgjmkhuvqw".IndexOf(group[i])>=0)?b:i==2||i==15||i==11?.35:Math.Min(b,p*.8);
-        return v/(1+.24*Math.Pow(b-p,2)+.55*Math.Pow(level-ideal,2));
+        double regional=(b-p)/Math.Max(1,1+(e.Max-e.Min)*.10);
+        return v/(1+.20*regional*regional);
     }
-    int Choose(double x,double y,int food,double level,bool likely){
+    int Choose(double x,double y,int food,double level,bool likely,int style=-1){
         int[] present=local[place];
         var weights=new double[present.Length];
+        double b=LakeDepth(x,y);Habitat at=HabitatAt(x,y,b);
         int best=-1,last=-1;double totalWeight=0,max=0;
         for(int k=0;k<present.Length;k++){
-            double w=Chance(present[k],x,y,food,level);
+            double w=ChanceAtHabitat(present[k],x,y,food,level,b,at,style);
             if(!(w>0))continue;
             weights[k]=w;totalWeight+=w;last=present[k];
             if(w>max){best=present[k];max=w;}
@@ -174,8 +178,9 @@ partial class Game {
         }
         return last; // only the last positive entry, should floating point round up
     }
-    double Rate(double x,double y,int food,double level){
-        double sum=0;foreach(int i in local[place])sum+=Chance(i,x,y,food,level);
+    double Rate(double x,double y,int food,double level,int style=-1){
+        double b=LakeDepth(x,y),sum=0;Habitat at=HabitatAt(x,y,b);
+        foreach(int i in local[place])sum+=ChanceAtHabitat(i,x,y,food,level,b,at,style);
         return sum<=0?0:Clamp(Math.Sqrt(sum/(Sea?5:4.5)),.34,2.4);
     }
     void SetTrap(Hole hole){
@@ -200,10 +205,28 @@ partial class Game {
         }
         h.trapPressure+=active*h.trapQuality*.013;
         if(h.trapPressure<h.trapThreshold)return;
-        int target=Choose(h.x,h.y,h.trapBait,z,false);
+        int target=Choose(h.x,h.y,h.trapBait,z,false,8);
         if(target<0){h.trapPressure=0;h.trapThreshold=BiteDraw();return;}
         h.target=target;h.flag=0;
         trapCalm=11+rand.NextDouble()*7;trapLastX=h.x;trapLastY=h.y;
+    }
+    void PlaceTipUp(Hole hole){
+        if(hole.flag>=0){Tell("Здесь уже стоит жерлица.");return;}
+        if(TrapCount>=TrapLimit){Tell("Уже стоят пять жерлиц. Снимите одну, чтобы переставить.");return;}
+        if(!LoadHookPortion())return;
+        SetTrap(hole);Tell("Жерлица №"+hole.number+" установлена   •   "+TrapCount+" / "+TrapLimit);
+    }
+    void QuickTipUp(){
+        if(!Winter||state!=Play.Ready||held)return;
+        if(LoanerRodSelected){Tell("Своя снасть и смена способа ловли — F5.");return;}
+        if(method!=8)SetGear(8);
+        var hole=Near(ax,ay)??holes.Where(h=>h.flag<0&&Distance(feetX,feetY,h.x,h.y)<=26)
+            .OrderBy(h=>Distance(feetX,feetY,h.x,h.y)).FirstOrDefault();
+        if(hole==null){Tell("Жерлица выбрана. Пробурите лунку или подойдите к свободной.");return;}
+        if(hole.flag>=0){Tell("Здесь уже стоит жерлица. Выберите другую лунку.");return;}
+        if(Distance(feetX,feetY,hole.x,hole.y)>26){Tell("Жерлица выбрана. Подойдите к выбранной лунке.");return;}
+        px=hole.x;py=hole.y;
+        PlaceTipUp(hole);
     }
     void Press(){
         if(overlay!=0||paused||menu||held)return;
@@ -225,9 +248,7 @@ partial class Game {
                     else if(method==8){hole.flag=-1;Tell("Жерлица снята");}
                     else Tell("Здесь стоит жерлица. Выберите другую лунку.");
                 }else if(method==8){
-                    if(TrapCount>=TrapLimit){Tell("Уже стоят пять жерлиц. Снимите одну, чтобы переставить.");break;}
-                    if(!LoadHookPortion())break;
-                    SetTrap(hole);Tell("Жерлица №"+hole.number+" установлена   •   "+TrapCount+" / "+TrapLimit);
+                    PlaceTipUp(hole);
                 }else BeginWait();
                 break;
             case Play.Wait:

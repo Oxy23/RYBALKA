@@ -31,6 +31,8 @@ partial class Game{
             }
             Check(fish.Distinct().Count()==CountFish,"species");
             LowPolyFishCatalogTests(report);
+            using(var tipUp=new Game(true))tipUp.TipUpHotkeyTests(report);
+            using(var waterGuide=new Game(true))waterGuide.WaterSpeciesGuideTests(report);
             bool[] possible=new bool[CountFish];
             int setups=0;
             for(int p=0;p<10;p++)for(int s=0;s<4;s++){
@@ -162,6 +164,7 @@ partial class Game{
             using(var naturalShop=new Game(true))naturalShop.NaturalBaitShopTests(report);
             using(var diet=new Game(true))diet.BaitPreferenceTests(report);
             using(var rhythm=new Game(true))rhythm.FishRhythmTests(report);
+            using(var ecologyTest=new Game(true))ecologyTest.VerifySpeciesEcology(report);
             using(var terrain=new Game(true))terrain.SectorTerrainTests(report);
             using(var footprint=new Game(true))footprint.WaterFootprintTests(report);
             using(var travel=new Game(true))travel.SectorTravelTests(report);

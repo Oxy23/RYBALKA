@@ -56,7 +56,9 @@ partial class Game {
     }
     string BottomName(Habitat h){return h==Habitat.Pit?"Яма":h==Habitat.Slope?"Бровка":h==Habitat.Shallow?"Отмель":"Плато";}
     double HabitatWeight(int i,double x,double y,double b,double level,ref double preferred){
-        Habitat h=HabitatAt(x,y,b);
+        return HabitatWeight(i,HabitatAt(x,y,b),b,level,ref preferred);
+    }
+    double HabitatWeight(int i,Habitat h,double b,double level,ref double preferred){
         bool deep=i==3||i==6||i==9||i==12||i==96||"mwuv".IndexOf(group[i])>=0;
         bool bank="bakcr".IndexOf(group[i])>=0;
         if(h==Habitat.Pit){

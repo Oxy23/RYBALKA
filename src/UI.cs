@@ -126,6 +126,7 @@ partial class Game {
                 }finally{g.Restore(view);}
             }
         }
+        if(overlay==8)WaterSpeciesBackdrop();
         if(overlay==1){
             int[] ids=BookIds;
             for(int j=0;j<16&&j+bookPage*16<ids.Length;j++){
@@ -162,9 +163,9 @@ partial class Game {
             if(place!=i&&Over(x,y,208,206))Outline(x,y,208,206,opened?ReferenceAccent:ReferenceMuted);
             Txt(places[i],x+13,y+137,17,opened?ReferenceText:ReferenceMuted,false,1,180);
             Txt(waterTips[i],x+13,y+161,13,ReferenceMuted,false,0,184);
-            Txt("Участки   5     ·     Виды   "+local[i].Length,x+13,y+185,13,opened?ReferenceAccent:ReferenceMuted);
             if(opened)FieldIcon(FieldGlyph.Next,x+187,y+185,ReferenceAccent,14);
             Hit(x,y,208,206,()=>OpenSectorMap(i,true));
+            FieldAction(x+9,y+173,159,27,"Рыбы водоёма · "+local[i].Length,()=>OpenWaterSpecies(i),false,12);
         }
         Txt(notice>0?note:"Выберите водоём, затем отметьте участок на карте.",640,629,16,notice>0?ReferenceAccent:ReferenceMuted,true,0,1050);
     }
@@ -206,15 +207,17 @@ partial class Game {
         Txt(Rarity(n)+" рыба   ·   "+ValueOf(n,(int)(low[n]*1000))+"–"+ValueOf(n,MaximumGrams(n))+" монет",999,326,14,ReferenceText,true,1,337);
         TrophyThresholds(n);
         DrawFishRhythm(n);
-        FieldAction(1031,526,140,26,showAllJournalBait?"Водоёмы":"Все приманки",()=>showAllJournalBait=!showAllJournalBait,false,13);
+        FieldAction(817,518,110,24,"Условия",()=>{showAllJournalBait=false;showJournalWaters=false;},!showAllJournalBait&&!showJournalWaters,12);
+        FieldAction(935,518,108,24,"Водоёмы",()=>{showAllJournalBait=false;showJournalWaters=true;},showJournalWaters,12);
+        FieldAction(1051,518,122,24,"Все приманки",()=>{showAllJournalBait=true;showJournalWaters=false;},showAllJournalBait,12);
         if(showAllJournalBait){
-            Txt("Подходят",828,537,15,ReferenceAccent);
+            Txt("Совместимые семейства наживок",828,553,14,ReferenceAccent);
             var food=Enumerable.Range(0,BaitLegacyCount).Where(i=>Eats(n,i)).Select(i=>foods[i]).ToArray();
-            for(int j=0;j<4;j++)Txt(string.Join(", ",food.Skip(j*3).Take(3)),828,558+j*20,14,ReferenceText,false,0,341);
-        }else{
-            Txt("Водоёмы",828,537,15,ReferenceAccent);
-            for(int j=0;j<5;j++)Txt(string.Join(", ",waters[n].Skip(j*2).Take(2).Select(c=>places[c-'0'])),828,558+j*17,14,ReferenceText,false,0,341);
-        }
+            for(int j=0;j<4;j++)Txt(string.Join(", ",food.Skip(j*3).Take(3)),828,575+j*18,14,ReferenceText,false,0,341);
+        }else if(showJournalWaters){
+            Txt("Встречается на этих водоёмах",828,553,14,ReferenceAccent);
+            for(int j=0;j<5;j++)Txt(string.Join(", ",waters[n].Skip(j*2).Take(2).Select(c=>places[c-'0'])),828,570+j*17,14,ReferenceText,false,0,341);
+        }else DrawEcologyGuide(n);
     }
     void FieldHelpRow(int x,int y,string key,string text){
         FieldPanel(x,y-14,114,28,FieldRaised,211,6);
@@ -238,7 +241,7 @@ partial class Game {
         FieldHelpRow(663,316,"Мышь / ПКМ","Удочка движется по двум осям. ПКМ — взмах.");
         FieldHelpRow(663,352,"Z  /  V","Масштаб эхолота или данные взмаха.");
         FieldHelpRow(663,388,"Эхолот","Полоса снизу — рыба. Подъём не обещает клёв.");
-        FieldHelpRow(663,424,"Жерлицы","До пяти за раз. Нажмите на номер для перехода.");
+        FieldHelpRow(663,424,"Жерлицы","4 — поставить у лунки. До пяти за раз.");
         Box(99,458,1082,1,ReferenceLine);
         Txt("Q / E    Снасть     ·     Tab    Наживка     ·     1–3    Комплекты     ·     R    Смотать     ·     T    +3 часа и снять жерлицы",99,489,15,ReferenceText,false,0,1074);
         Txt("G    Глубина     ·     N    Карта     ·     I    Рюкзак     ·     B    Магазин     ·     K    Профиль     ·     J    Журнал     ·     H    Справка",99,524,15,ReferenceText,false,0,1074);

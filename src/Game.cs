@@ -201,6 +201,7 @@ partial class Game : Form {
             if(k==Keys.Enter||k==Keys.Space)TryStartTrip();
             return;
         }
+        if(k==Keys.D4||k==Keys.NumPad4){QuickTipUp();return;}
         if(k>=Keys.F5&&k<=Keys.F7){SelectRodStation(k-Keys.F5);return;}
         if(k==Keys.P&&state!=Play.Result){paused=true;held=false;return;}
         if(k==Keys.Space){if(state==Play.Bite)Twitch();else Press();}
@@ -235,6 +236,7 @@ partial class Game : Form {
         held=false;
         if(paused)paused=false;
         else if(overlay==7)CloseSectorMap();
+        else if(overlay==8)PanelMode(4);
         else if(overlay==5&&BagBackToOverview())return;
         else if(overlay==6&&profileReturnOverlay==5)PanelMode(5);
         else if(overlay!=0)PanelMode(0);
