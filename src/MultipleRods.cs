@@ -256,9 +256,8 @@ partial class Game {
             }
         }
     }
-    void DrawParkedRods(){
-        if(menu||Winter)return;
-        View3D view=null;
+    void DrawParkedRods(View3D view){
+        if(view==null||menu||Winter)return;
         for(int i=0;i<RodStationCount;i++){
             RodStationFrame f=rodStations[i];
             if(i==rodStationIndex||f==null||!f.Wet||f.Water!=place||f.Season!=season)continue;
@@ -267,7 +266,6 @@ partial class Game {
             double pulse=biting?3.5*Math.Sin(clock*17+i):0;
             int tint=biting?HudAmber:0xd2deda;
             float tipX=(float)(root+Clamp((x-root)*.43,-156,156)),tipY=(float)(580+pulse-.15*(540-y));
-            if(view==null)view=BeginTackleView();
             if(rodModel==null)rodModel=new RodModel3D();
             V3 seat=View3D.At(root,727,.99f),tip=View3D.At(tipX,tipY,1.81f);
             V3 dir=(tip-seat).Unit;
@@ -276,7 +274,8 @@ partial class Game {
             rodModel.DrawLine(view,seat+new V3(0,.052f,.03f),actual,View3D.At(x,y,SceneDistance(y)),false,biting?1.9f:7f);
             Oval(x,y,biting?29:15,biting?10:5,tint,biting?236:162,false,1.15f);
         }
-        if(view!=null)FinishTackleView(view);
+    }
+    void DrawParkedMarkers(){
         for(int i=0;i<RodStationCount;i++){
             RodStationFrame f=rodStations[i];
             if(i==rodStationIndex||f==null||!f.Wet||f.Water!=place||f.Season!=season)continue;

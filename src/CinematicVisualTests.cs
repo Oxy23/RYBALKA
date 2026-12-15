@@ -78,6 +78,14 @@ partial class Game {
             Check(view.DepthAt(px,py)>1&&((view.PixelAt(px,py)>>16)&255)>(view.PixelAt(px,py)&255),"real Z test hides background independent of order");
             view.Begin();view.Draw(blue,Basis3.World);view.Draw(red,Basis3.World);
             Check(view.DepthAt(px,py)>1,"Z buffer order independence");
+            using(var target=new DibSurface(1920,1080))
+            using(var bitmap=target.AsBitmap()){
+                using(var gfx=Graphics.FromImage(bitmap)){gfx.Clear(Color.FromArgb(21,51,81));gfx.Flush();}
+                view.FinishNative(target.pixels,1920,1080,1.5f,0,0);
+                Color centre=bitmap.GetPixel(930,518),margin=bitmap.GetPixel(24,18);
+                Check(centre.R>centre.B*2&&centre.A==255,"native Full HD compositor shows lit mesh");
+                Check(margin.ToArgb()==Color.FromArgb(21,51,81).ToArgb(),"mesh compositor leaves surrounding water alone");
+            }
             view.Begin();Check(view.DepthAt(px,py)==0&&view.PixelAt(px,py)==0,"3D frame clears old geometry instead of leaving reel ghosts");
         }
     }

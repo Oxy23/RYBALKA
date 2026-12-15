@@ -50,6 +50,7 @@ internal sealed class View3D:IDisposable {
     const float Focus=759,CenterX=640,CenterY=356;
     readonly int[] layer=new int[Width*Height];
     readonly float[] depth=new float[Width*Height];
+    readonly int[] rowStart=new int[Height],rowEnd=new int[Height];
     readonly Dictionary<int,int[]> palettes=new Dictionary<int,int[]>();
     readonly GCHandle pin;
     readonly Bitmap bitmap;
@@ -65,6 +66,7 @@ internal sealed class View3D:IDisposable {
     internal View3D(){
         pin=GCHandle.Alloc(layer,GCHandleType.Pinned);
         bitmap=new Bitmap(Width,Height,Width*4,PixelFormat.Format32bppPArgb,pin.AddrOfPinnedObject());
+        for(int i=0;i<Height;i++){rowStart[i]=Width;rowEnd[i]=-1;}
     }
     struct Vertex {
         public float X,Y,Z,Tone;
@@ -74,10 +76,13 @@ internal sealed class View3D:IDisposable {
     public static PointF Project(V3 p){float q=Focus/Math.Max(.10f,p.Z);return new PointF(CenterX+p.X*q,CenterY+p.Y*q);}
     public void Begin(float light=.99f){
         if(maxX>=minX&&maxY>=minY){
-            int span=maxX-minX+1;
             for(int y=minY;y<=maxY;y++){
-                Array.Clear(layer,y*Width+minX,span);
-                Array.Clear(depth,y*Width+minX,span);
+                int start=rowStart[y],span=rowEnd[y]-start+1;
+                if(span<=0)continue;
+                int off=y*Width+start;
+                Array.Clear(layer,off,span);
+                Array.Clear(depth,off,span);
+                rowStart[y]=Width;rowEnd[y]=-1;
             }
         }
         minX=Width;minY=Height;maxX=maxY=-1;DrawnTriangles=0;
@@ -90,6 +95,75 @@ internal sealed class View3D:IDisposable {
         g.InterpolationMode=InterpolationMode.Bilinear;
         g.DrawImage(bitmap,d,d,GraphicsUnit.Pixel);
         g.InterpolationMode=mode;
+    }
+    float blendScale;
+    int blendLeft,blendWidth;
+    int[] blendColumns,blendWeights;
+    void PrepareBlendColumns(float scale,int left,int width){
+        if(blendColumns!=null&&blendScale==scale&&blendLeft==left&&blendWidth==width)return;
+        blendScale=scale;blendLeft=left;blendWidth=width;
+        blendColumns=new int[width];blendWeights=new int[width];
+        float inv=1/scale;
+        for(int x=0;x<width;x++){
+            float s=(x-left+.5f)*inv-.5f;
+            int k=Math.Max(0,Math.Min(Width-1,(int)Math.Floor(s)));
+            blendColumns[x]=k;
+            blendWeights[x]=s<0||k==Width-1?0:Math.Min(255,(int)((s-k)*256));
+        }
+    }
+    static uint MixPixel(uint a,uint b,uint weight){
+        uint v=256-weight;
+        const uint lanes=0x00ff00ff;
+        uint rb=(((a&lanes)*v+(b&lanes)*weight)>>8)&lanes;
+        uint ag=((a>>8)&lanes)*v+((b>>8)&lanes)*weight;
+        return rb|(ag&0xff00ff00);
+    }
+    // Called only for the correctly sized, top-down 32-bit DIB frame.
+    // Avoid GDI+'s costly scaled SourceOver path on Windows: bilinear
+    // filter premultiplied samples and touch only the proven dirty bounds.
+    public unsafe void FinishNative(IntPtr p,int width,int height,float scale,int x0,int y0){
+        if(p==IntPtr.Zero||scale<=0||width<=0||height<=0||maxX<minX||maxY<minY)return;
+        PrepareBlendColumns(scale,x0,width);
+        int sx0=Math.Max(0,Math.Max(x0,(int)Math.Floor(x0+(minX-1)*scale)));
+        int sx1=Math.Min(width-1,Math.Min(x0+(int)Math.Round(Width*scale)-1,(int)Math.Ceiling(x0+(maxX+1)*scale)));
+        int sy0=Math.Max(0,Math.Max(y0,(int)Math.Floor(y0+(minY-1)*scale)));
+        int sy1=Math.Min(height-1,Math.Min(y0+(int)Math.Round(Height*scale)-1,(int)Math.Ceiling(y0+(maxY+1)*scale)));
+        if(sx0>sx1||sy0>sy1)return;
+        float invScale=1/scale;
+        var dest=(uint*)p.ToPointer();
+        fixed(int* raw=layer){
+            uint* from=(uint*)raw;
+            for(int y=sy0;y<=sy1;y++){
+                float ly=(y-y0+.5f)*invScale-.5f;
+                int iy=Math.Max(0,Math.Min(Height-1,(int)Math.Floor(ly)));
+                uint wy=(uint)(ly<0||iy==Height-1?0:Math.Min(255,(int)((ly-iy)*256)));
+                int down=Math.Min(Height-1,iy+1);
+                int left=Math.Min(rowStart[iy],rowStart[down]),right=Math.Max(rowEnd[iy],rowEnd[down]);
+                if(left>right)continue;
+                int first=Math.Max(sx0,(int)Math.Floor(x0+(left-1)*scale));
+                int last=Math.Min(sx1,(int)Math.Ceiling(x0+(right+1)*scale));
+                uint* row=from+iy*Width,below=from+down*Width;
+                uint* output=dest+y*width;
+                for(int x=first;x<=last;x++){
+                    int ix=blendColumns[x],next=ix<Width-1?ix+1:ix;
+                    uint a=row[ix],b=row[next],c=below[ix],d=below[next];
+                    uint union=a|b|c|d;
+                    if((union&0xff000000)==0)continue;
+                    if(((a&b&c&d)>>24)==255&&(((a^b)|(a^c)|(a^d))&0x00fcfcfc)==0){
+                        output[x]=a;continue;
+                    }
+                    uint wx=(uint)blendWeights[x];
+                    uint val=MixPixel(MixPixel(a,b,wx),MixPixel(c,d,wx),wy);
+                    uint alpha=val>>24;
+                    if(alpha==0)continue;
+                    if(alpha==255){output[x]=val;continue;}
+                    uint dst=output[x],back=256-alpha;
+                    uint rb=(((dst&0x00ff00ff)*back)>>8)&0x00ff00ff;
+                    uint green=(((dst&0x0000ff00)*back)>>8)&0x0000ff00;
+                    output[x]=0xff000000|((val&0x00ffffff)+rb+green);
+                }
+            }
+        }
     }
     int[] Palette(int tint){
         int[] p;
@@ -172,6 +246,7 @@ internal sealed class View3D:IDisposable {
             if(first>last)continue;
             if(first<minX)minX=first;if(last>maxX)maxX=last;
             if(y<minY)minY=y;if(y>maxY)maxY=y;
+            if(first<rowStart[y])rowStart[y]=first;if(last>rowEnd[y])rowEnd[y]=last;
             float dx=first+.5f-a.X,dy=scan-a.Y;
             float z=a.Z+dx*dzx+dy*dzy,m=a.Tone+dx*dtx+dy*dty;
             int idx=y*Width+first,max=y*Width+last;
@@ -186,6 +261,7 @@ internal sealed class View3D:IDisposable {
         int k=y*Width+x;
         if(z+1e-5f<depth[k])return;
         if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+        if(x<rowStart[y])rowStart[y]=x;if(x>rowEnd[y])rowEnd[y]=x;
         int a=Channel((int)(220*strength));
         int back=layer[k],r1=(col>>16)&255,g1=(col>>8)&255,b1=col&255;
         int r2=(back>>16)&255,g2=(back>>8)&255,b2=back&255;

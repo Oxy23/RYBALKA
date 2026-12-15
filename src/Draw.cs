@@ -286,8 +286,12 @@ partial class Game {
         }
         if(!menu){
             g.SmoothingMode=SmoothingMode.AntiAlias;
-            DrawParkedRods();
-            FirstPerson();
+            if(!Winter&&state!=Play.Result&&HasWetParkedRods()){
+                var shared=BeginTackleView();
+                DrawParkedRods(shared);
+                FirstPerson(shared);
+                DrawParkedMarkers();
+            }else FirstPerson();
         }
         g.SmoothingMode=SmoothingMode.None;
     }

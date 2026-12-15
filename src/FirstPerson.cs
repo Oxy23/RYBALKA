@@ -12,7 +12,10 @@ partial class Game {
     }
     void FinishTackleView(View3D v){
         foregroundTriangles=v.DrawnTriangles;
-        v.Finish(g);
+        if(g==surface&&rawFrame!=null){
+            g.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
+            v.FinishNative(rawFrame.pixels,rawFrame.info.width,-rawFrame.info.height,ratio,(int)ox,(int)oy);
+        }else v.Finish(g);
     }
     void DisposeTackleView(){
         if(tackleView!=null){tackleView.Dispose();tackleView=null;}
@@ -28,7 +31,7 @@ partial class Game {
         const float cosine=.980067f,sine=.198669f;
         return new Basis3(hand,b.X,b.Y*cosine-b.Z*sine,b.Z*cosine+b.Y*sine);
     }
-    void FirstPerson(){
+    void FirstPerson(View3D shared=null){
         foregroundTriangles=0;
         if(state==Play.Result){
             if(LandingActive)RenderLandingFish3D(LandingProgress);
@@ -51,7 +54,7 @@ partial class Game {
         V3 direction=(straightTip-ferrule).Unit;
         V3 hand=ferrule-direction*(onIce?.056f:.077f);
         Basis3 rig=HandAxis(hand,direction,onIce);
-        var view=BeginTackleView();
+        var view=shared??BeginTackleView();
         if(rodModel==null)rodModel=new RodModel3D();
         float bend=(float)Clamp(viewBendSpring,0,1.12);
         float side=(float)Clamp(((fx-pose.X)-(straightTip.X/straightTip.Z*759+640-pose.X))*.26,-95,95);
